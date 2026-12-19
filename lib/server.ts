@@ -45,13 +45,13 @@ export async function syncGraph(who:string,version:number,data:Data){
  try{
    if(backend()!=='Neo4j')return 'Account storage'
    phase='read'
-   const rows=await query('MATCH (p:HealthBuddy:Person {owner:$owner,key:"me"}) RETURN p.rev',{owner:who})
+   const rows=await query('MATCH (p:HealthBuddy:Person {owner:$owner,key:"me"}) RETURN p.rev,p.profileSchema',{owner:who})
    const rev=Number(rows[0]?.[0]??0)
-   if(rev===version)return 'Neo4j'
+   if(rev===version&&rows[0]?.[1]===2)return 'Neo4j'
    if(rev>version)return 'Account storage · sync pending'
    phase='write'
    const graph=project(data)
-   const linked=await query(cypher,{owner:who,expected:version-1,...graph})
+   const linked=await query(cypher,{owner:who,version,...graph})
    if(linked[0]?.[0]===graph.edges.length)return 'Neo4j'
  }catch(e){console.error('Aura unavailable',phase,e instanceof Error?e.name:'error')}
  return 'Account storage · sync pending'

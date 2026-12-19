@@ -37,10 +37,10 @@ const kinds:NodeKind[]=['Measurement','Food','HealthRecord','HealthConcern','Ing
 const links:Link[]=['HAS_MEASUREMENT','HAS_HEALTH_RECORD','HAS_HEALTH_CONCERN','AVOIDS','CHECKED','CONTAINS','ATE','SAVED']
 export const cypher=[
  'MERGE (p:HealthBuddy:Person {owner:$owner, key:"me"}) ON CREATE SET p.rev=0',
- 'SET p.rev=p.rev+0 WITH p WHERE p.rev<=$expected',
+ 'SET p.rev=p.rev+0 WITH p WHERE p.rev<$version OR (p.rev=$version AND coalesce(p.profileSchema,0)<2)',
  'OPTIONAL MATCH (old:HealthBuddy {owner:$owner}) WHERE old <> p AND NOT old:Payment WITH p,collect(old) AS obsolete,p.subscriptionPaid AS paid,p.subscriptionPaidAt AS paidAt,p.subscriptionPaidThrough AS paidThrough',
  'FOREACH (n IN obsolete | DETACH DELETE n)',
- 'SET p=$person,p.owner=$owner,p.key="me",p.rev=$expected+1,p.subscriptionPaid=coalesce(paid,false),p.subscriptionPaidAt=paidAt,p.subscriptionPaidThrough=paidThrough',
+ 'SET p=$person,p.owner=$owner,p.key="me",p.rev=$version,p.profileSchema=2,p.subscriptionPaid=coalesce(paid,false),p.subscriptionPaidAt=paidAt,p.subscriptionPaidThrough=paidThrough',
  ...kinds.map(k=>'FOREACH (row IN [n IN $nodes WHERE n.kind="'+k+'"] | CREATE (n:HealthBuddy:'+k+') SET n=row.props,n.owner=$owner,n.key=row.key)'),
  'WITH p CALL (p) { UNWIND $edges AS rel MATCH (a:HealthBuddy {owner:$owner,key:rel.from}),(b:HealthBuddy {owner:$owner,key:rel.to})',
  ...links.map(k=>'FOREACH (_ IN CASE WHEN rel.type="'+k+'" THEN [1] ELSE [] END | CREATE (a)-[e:'+k+']->(b) SET e=rel.props)'),

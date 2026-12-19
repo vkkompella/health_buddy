@@ -1,22 +1,26 @@
 # Health Buddy
 
-A working personalized food and health assistant prototype for a hackathon. [Open the live demo](https://health-buddy-track-8f3.vk-kompella.chatgpt.site/).
+A working personalized food and health assistant prototype for a hackathon. [Open Health Buddy](https://health-buddy-track-8f3.vk-kompella.chatgpt.site/).
 
 ## What it does
 
 - Checks a packaged food by barcode, ingredient text, or label photo. It looks up barcodes through Open Food Facts and highlights possible ingredient and nutrition conflicts with the user's profile.
 - Supports English, Hindi, and German label recognition. Missing product facts are shown as unknown instead of being guessed.
-- Stores a fictional demo profile with health goals, dated measurements, food preferences, allergies, meal history, and sample report details.
-- Projects each signed-in user's profile into a Neo4j knowledge graph with explicit relationships between the person, conditions, goals, foods, ingredients, measurements, and reports.
-- Lets users log meals, inspect their graph, and reset their own demo data.
+- Starts each signed-in user with a blank profile for their own food habits, goals, conditions, measurements, and health notes.
+- Projects each signed-in user's profile into a Neo4j knowledge graph with explicit relationships between the person, conditions, goals, foods, ingredients, measurements, health records, and verified payments.
+- Lets users log meals, inspect their graph, and edit their own profile.
 
-This is a prototype with fictional health data. Food checks are informational and cannot establish medical or allergy safety. Medical report import is simulated with included samples. AI photo recognition requires separate configuration and consent; it is not needed for the core demo. Subscription billing and AQI are future work.
+Food checks are informational. Users can enter their own health notes and limits manually. The Site is designed for consumer use and excludes HIPAA-covered records.
 
-## Plus checkout status
+## Razorpay Plus
 
-The Upgrade screen links to the owner's [Razorpay payment page](https://razorpay.me/@vamsikiran) and displays the intended ₹30/month price. That generic page requires the buyer to enter ₹30 manually. It is not a recurring subscription checkout and does not confirm payment to this application. The app therefore does not grant Plus entitlement after payment. A working paid tier requires a Razorpay subscription plan, server-side API credentials, signed webhook verification, and account-linked entitlement storage. Do not describe the current link as automatic subscription activation.
+Create a monthly Razorpay plan in INR for ₹30. Set the following Site secrets using the matching Razorpay account and environment.
 
-The database includes a separate verified payment table, and the graph projection preserves payment nodes and their `MADE_PAYMENT` links during profile updates. The app displays payment history only from that trusted table. No payment is inserted based on a browser claim or redirect. Until Razorpay verification is configured, the history is empty. Accounts continue to use ChatGPT sign-in; mobile OTP and password login are not part of this release.
+- `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`
+- `RAZORPAY_PLAN_ID`
+- `RAZORPAY_WEBHOOK_SECRET`
+
+Configure Razorpay to send `subscription.charged` events to `/api/billing/webhook` on the published Site. Each checkout links to a signed-in profile. The handler checks the webhook signature, plan, currency, amount, and captured status before recording the payment. Neo4j stores `subscriptionPaid`, `subscriptionPaidAt`, and `subscriptionPaidThrough` on the person and connects the verified payment with `MADE_PAYMENT`. Plus access covers the provider's verified billing period.
 
 ## Stack
 
@@ -44,13 +48,12 @@ NEO4J_DATABASE
 
 Never put these values in client code, `.env` files committed to Git, issues, or screenshots. If using an Aura instance whose credentials were previously shared, rotate its password before inviting customers.
 
-## Demo flow
+## Try the app
 
-1. Sign in and review the fictional health profile.
-2. Open **Scan product**, choose a sample label, and run **Check product**.
-3. Review the result and which profile facts contributed to it.
-4. Open **My knowledge graph** from the profile menu to inspect the relationships.
-5. Log a meal and open **Food diary** to see the saved entry.
+1. Sign in with ChatGPT and save your profile.
+2. Add a measurement or health note.
+3. Scan a package or enter its label manually.
+4. Open **My knowledge graph** in the profile menu.
 
 ## Project notes
 
@@ -60,4 +63,3 @@ Never put these values in client code, `.env` files committed to Git, issues, or
 - `drizzle/0001_tense_sphinx.sql` adds verified payment history.
 - `public/` contains local OCR and food recognition assets and photo credits.
 
-The Site is currently owner-private. Its source is here for development and review; publishing a public customer-facing product requires separate privacy, authentication, and billing work.
