@@ -39,7 +39,7 @@ export default function Buddy(){
     const r=await fetch('/api/state?day='+stamp(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,...(reset?{reset:true}:{data})})})
     const x:any=await r.json()
     if(!r.ok){setErr(x.error);return false}
-    setData(x.data||data);setVersion(x.version);setPop(null);if(note)setToast(note)
+    setData(x.data||data);setVersion(x.version);setStorage(x.backend);setPop(null);if(note)setToast(note)
     if(reset){setTab('Overview');setDay(stamp());window.scrollTo(0,0)}
     return true
    }catch{setErr('Could not confirm the save. Reload and check the record before retrying.');return false}finally{setBusy(false)}

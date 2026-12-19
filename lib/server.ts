@@ -23,36 +23,44 @@ export function backend(){
 async function query(statement:string,parameters:Record<string,unknown>){
  const url=new URL(env.NEO4J_URI!.replace(/^neo4j\+s:\/\//,'https://'))
  if(url.protocol!=='https:'||!url.hostname.endsWith('.databases.neo4j.io'))throw Error('Aura host required')
- const res=await fetch(url.origin+'/db/'+encodeURIComponent(env.NEO4J_DATABASE!)+'/query/v2',{method:'POST',redirect:'error',headers:{
+ const res=await fetch(url.origin+'/db/'+encodeURIComponent(env.NEO4J_DATABASE!)+'/query/v2',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8500),headers:{
  'Content-Type':'application/json','Accept':'application/json','Authorization':'Basic '+btoa(env.NEO4J_USERNAME+':'+env.NEO4J_PASSWORD)
  },body:JSON.stringify({statement,parameters})})
- const payload=await res.json() as {errors?:unknown[],data?:{values?:unknown[][]}}
- if(!res.ok||payload.errors?.length||!payload.data?.values)throw Error('Graph request unsuccessful')
+ const payload=await res.json().catch(()=>({})) as {errors?:{code?:string}[],data?:{values?:unknown[][]}}
+ if(!res.ok||payload.errors?.length||!payload.data?.values){console.error('Graph HTTP status',res.status,payload.errors?.[0]?.code||'No values');throw Error('Graph request unsuccessful')}
  return payload.data.values
 }
 export async function persist(who:string,version:number,d:Data){
  const body=JSON.stringify(d)
  if(body.length>650000)throw Error('Demo size exceeded')
- if(backend()==='Neo4j'){
-   const graph=project(d)
-   const rows=await query(cypher,{owner:who,expected:version,body,...graph})
-   return rows[0]?.[0]===graph.edges.length&&graph.edges.length>0
- }
  const db=env.DB!
  const out=version===0
   ?await db.prepare('INSERT OR IGNORE INTO demo_profiles(owner,version,body) VALUES(?,1,?)').bind(who,body).run()
   :await db.prepare('UPDATE demo_profiles SET body=?, version=version+1 WHERE owner=? AND version=?').bind(body,who,version).run()
  return out.meta.changes===1
 }
+// The local version is durable first. Retry a missed projection on the next load.
+export async function syncGraph(who:string,version:number,data:Data){
+ let phase='configuration'
+ try{
+   if(backend()!=='Neo4j')return 'Demo storage'
+   phase='read'
+   const rows=await query('MATCH (p:HealthBuddy:Person {owner:$owner,key:"me"}) RETURN p.rev',{owner:who})
+   const rev=Number(rows[0]?.[0]??0)
+   if(rev===version)return 'Neo4j'
+   if(rev>version)return 'Demo storage · sync pending'
+   phase='write'
+   const graph=project(data)
+   const linked=await query(cypher,{owner:who,expected:version-1,body:JSON.stringify(data),...graph})
+   if(linked[0]?.[0]===graph.edges.length)return 'Neo4j'
+ }catch(e){console.error('Aura unavailable',phase,e instanceof Error?e.name:'error')}
+ return 'Demo storage · sync pending'
+}
 export async function readState(who:string,day:string){
- const db=env.DB!
- if(backend()==='Neo4j'){
-   const rows=await query('MATCH (p:HealthBuddy:Person {owner:$owner,key:"me"}) RETURN p.rev,p.snapshot',{owner:who})
-   if(rows.length)return {version:Number(rows[0][0]),data:schema.parse(JSON.parse(String(rows[0][1])))}
- }
- const row=await db.prepare('SELECT version,body FROM demo_profiles WHERE owner=?').bind(who).first<{version:number,body:string}>()
- const data=row?schema.parse(JSON.parse(row.body)):seed(day)
- if(row&&backend()==='Demo storage')return {version:row.version,data}
- if(!await persist(who,0,data))throw new Error('Concurrent initialization')
- return {version:1,data}
+ const read=()=>env.DB!.prepare('SELECT version,body FROM demo_profiles WHERE owner=?').bind(who).first<{version:number,body:string}>()
+ let row=await read()
+ if(!row){await persist(who,0,seed(day));row=await read()}
+ if(!row)throw Error('Demo unavailable')
+ const data=schema.parse(JSON.parse(row.body))
+ return {version:row.version,data,backend:await syncGraph(who,row.version,data)}
 }

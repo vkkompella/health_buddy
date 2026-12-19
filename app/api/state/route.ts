@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers'
 import {stamp,seed,schema} from '@/lib/health'
-import {owner,json,backend,readState,persist,conflict,sameSite} from '@/lib/server'
+import {owner,json,syncGraph,readState,persist,conflict,sameSite} from '@/lib/server'
 export const dynamic='force-dynamic'
 function today(request:Request){
  const day=new URL(request.url).searchParams.get('day')
@@ -8,7 +8,7 @@ function today(request:Request){
 }
 export async function GET(request:Request){
  const user=await owner();if(!user)return json({error:'Please sign in to continue.'},401)
- try{return json({...await readState(user,today(request)),backend:backend(),vision:!!env.OPENAI_API_KEY})}
+ try{return json({...await readState(user,today(request)),vision:!!env.OPENAI_API_KEY})}
  catch{return json({error:'Your profile could not be loaded. Check the database connection.'},503)}
 }
 export async function PUT(request:Request){
@@ -20,6 +20,6 @@ export async function PUT(request:Request){
  if(!value.success||!Number.isSafeInteger(payload?.version)||payload.version<1)return json({error:'Check the values and try again.'},422)
  try{
    if(!await persist(user,payload.version,value.data))return conflict()
-   return json({version:payload.version+1,...(payload.reset?{data:value.data}:{})})
+   return json({version:payload.version+1,backend:await syncGraph(user,payload.version+1,value.data),...(payload.reset?{data:value.data}:{})})
  }catch{return json({error:'Save failed. Your last saved record is unchanged. Try again.'},503)}
 }

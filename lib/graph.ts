@@ -39,7 +39,7 @@ const kinds:NodeKind[]=['Measurement','Food','Report','Restriction','Ingredient'
 const links:Link[]=['HAS_MEASUREMENT','HAS_REPORT','DOCUMENTS','CONFIRMED','ALLERGIC_TO','CHECKED','CONTAINS','ATE','SAVED']
 export const cypher=[
  'MERGE (p:HealthBuddy:Person {owner:$owner, key:"me"}) ON CREATE SET p.rev=0',
- 'SET p.rev=p.rev+0 WITH p WHERE p.rev=$expected',
+ 'SET p.rev=p.rev+0 WITH p WHERE p.rev<=$expected',
  'OPTIONAL MATCH (old:HealthBuddy {owner:$owner}) WHERE old <> p WITH p,collect(old) AS obsolete',
  'FOREACH (n IN obsolete | DETACH DELETE n)',
  'SET p=$person,p.owner=$owner,p.key="me",p.rev=$expected+1,p.snapshot=$body',
