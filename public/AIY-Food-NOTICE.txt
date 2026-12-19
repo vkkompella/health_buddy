@@ -1,0 +1,21 @@
+Google AIY Vision Classifier Food V1 (Google, 2020)
+===================================================
+Unmodified food.tflite from Google AIY food classifier version 1
+Source: https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1
+Upstream archive: https://www.kaggle.com/api/v1/models/google/aiy/tfLite/vision-classifier-food-v1/1/download
+License: Apache License 2.0 (see LICENSE-AIY-Food.txt).
+SHA-256 of food.tflite: 03dd6d9129501f97be00775d9e17b5d9ad13be730149352adb8f4ca953b7a650
+Size: 21,151,551 bytes.
+The original 1.tflite file is redistributed unchanged as food.tflite.
+Embedded probability-labels-en.txt copied without modification as labels-en.txt.
+Its line numbers, starting at 0, map to the model's output indices.
+
+This MobileNet V1 classifier ranks dish names for photos cropped to a single dish.
+It includes a background class at index 0 and 2,023 food labels. Its training data
+favor North American foods. Labels can be wrong on mixed plates and other images.
+It cannot tell you whether food is safe to eat, list all ingredients, detect
+allergens, measure portions or calculate nutrition. Users must check suggestions.
+
+The binary's input tensor is one 192 x 192 RGB image with unsigned 8-bit values.
+The model's text description says 224 x 224. Use the runtime tensor dimensions.
+MediaPipe Tasks Vision prepares the tensor from the browser image and crop.
