@@ -1,7 +1,7 @@
 import {env} from 'cloudflare:workers'
 import {getChatGPTUser} from '@/app/chatgpt-auth'
 import {project,cypher,billingCypher,type Payment} from './graph'
-import {schema,seed,type Data} from './health'
+import {emptyProfile,schema,type Data} from './health'
 
 export async function owner(){
  const u=await getChatGPTUser()
@@ -18,9 +18,9 @@ export const conflict=()=>json({error:'This profile changed in another window. R
 export function backend(){
  const settings=[env.NEO4J_URI,env.NEO4J_DATABASE,env.NEO4J_USERNAME,env.NEO4J_PASSWORD]
  if(settings.some(Boolean)&&!settings.every(Boolean))throw new Error('Incomplete graph configuration')
- return settings.every(Boolean)?'Neo4j':'Demo storage'
+ return settings.every(Boolean)?'Neo4j':'Account storage'
 }
-async function query(statement:string,parameters:Record<string,unknown>){
+export async function query(statement:string,parameters:Record<string,unknown>){
  const url=new URL(env.NEO4J_URI!.replace(/^neo4j\+s:\/\//,'https://'))
  if(url.protocol!=='https:'||!url.hostname.endsWith('.databases.neo4j.io'))throw Error('Aura host required')
  const res=await fetch(url.origin+'/db/'+encodeURIComponent(env.NEO4J_DATABASE!)+'/query/v2',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8500),headers:{
@@ -32,7 +32,7 @@ async function query(statement:string,parameters:Record<string,unknown>){
 }
 export async function persist(who:string,version:number,d:Data){
  const body=JSON.stringify(d)
- if(body.length>650000)throw Error('Demo size exceeded')
+ if(body.length>650000)throw Error('Profile size exceeded')
  const db=env.DB!
  const out=version===0
   ?await db.prepare('INSERT OR IGNORE INTO demo_profiles(owner,version,body) VALUES(?,1,?)').bind(who,body).run()
@@ -43,18 +43,18 @@ export async function persist(who:string,version:number,d:Data){
 export async function syncGraph(who:string,version:number,data:Data){
  let phase='configuration'
  try{
-   if(backend()!=='Neo4j')return 'Demo storage'
+   if(backend()!=='Neo4j')return 'Account storage'
    phase='read'
    const rows=await query('MATCH (p:HealthBuddy:Person {owner:$owner,key:"me"}) RETURN p.rev',{owner:who})
    const rev=Number(rows[0]?.[0]??0)
    if(rev===version)return 'Neo4j'
-   if(rev>version)return 'Demo storage · sync pending'
+   if(rev>version)return 'Account storage · sync pending'
    phase='write'
    const graph=project(data)
-   const linked=await query(cypher,{owner:who,expected:version-1,body:JSON.stringify(data),...graph})
+   const linked=await query(cypher,{owner:who,expected:version-1,...graph})
    if(linked[0]?.[0]===graph.edges.length)return 'Neo4j'
  }catch(e){console.error('Aura unavailable',phase,e instanceof Error?e.name:'error')}
- return 'Demo storage · sync pending'
+ return 'Account storage · sync pending'
 }
 export async function paymentHistory(who:string):Promise<Payment[]>{
  const rows=await env.DB!.prepare('SELECT payment_id,amount_paise,currency,paid_at,subscription_id,period_start,period_end FROM verified_payments WHERE owner=? ORDER BY paid_at DESC LIMIT 100').bind(who).all<{
@@ -62,7 +62,7 @@ export async function paymentHistory(who:string):Promise<Payment[]>{
  }>()
  return rows.results.map(x=>({id:x.payment_id,amountPaise:x.amount_paise,currency:x.currency,paidAt:x.paid_at,subscriptionId:x.subscription_id,periodStart:x.period_start,periodEnd:x.period_end}))
 }
-async function syncBillingGraph(who:string,payments:Payment[]){
+export async function syncBillingGraph(who:string,payments:Payment[]){
  if(!payments.length)return true
  try{
   const rows=payments.map(x=>({key:'Payment:'+x.id,props:{name:'Razorpay payment',paymentId:x.id,amountPaise:x.amountPaise,currency:x.currency,paidAt:x.paidAt,subscriptionId:x.subscriptionId,periodStart:x.periodStart,periodEnd:x.periodEnd,status:'captured'}}))
@@ -70,13 +70,16 @@ async function syncBillingGraph(who:string,payments:Payment[]){
   return Number(linked[0]?.[0])===payments.length
  }catch(e){console.error('Billing graph unavailable',e instanceof Error?e.name:'error');return false}
 }
-export async function readState(who:string,day:string){
- const read=()=>env.DB!.prepare('SELECT version,body FROM demo_profiles WHERE owner=?').bind(who).first<{version:number,body:string}>()
- let row=await read()
- if(!row){await persist(who,0,seed(day));row=await read()}
- if(!row)throw Error('Demo unavailable')
+export async function savedProfile(who:string){
+ const row=await env.DB!.prepare('SELECT version,body FROM demo_profiles WHERE owner=?').bind(who).first<{version:number,body:string}>()
+ if(!row)return null
  const data=schema.parse(JSON.parse(row.body))
+ return {version:row.version,data}
+}
+export async function readState(who:string,name:string){
+ const row=await savedProfile(who)
+ const data=row?.data.consentedAt?row.data:emptyProfile(name)
  const payments=await paymentHistory(who)
- const backend=await syncGraph(who,row.version,data)
- return {version:row.version,data,payments,backend:backend==='Neo4j'&&!(await syncBillingGraph(who,payments))?'Demo storage · sync pending':backend}
+ const backend=row?.data.consentedAt?await syncGraph(who,row.version,data):'Setup required'
+ return {version:row?.version??0,data,payments,backend:backend==='Neo4j'&&!(await syncBillingGraph(who,payments))?'Account storage · sync pending':backend}
 }

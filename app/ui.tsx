@@ -28,17 +28,17 @@ export function Bars({d,day,details=false}:{d:Data,day:string,details?:boolean})
  const list:Key[]=details?['kcal','protein','carbs','fat','sugar','added','sodium']:['protein','carbs','fat','sugar']
  return <div className="bars">{list.map(k=>{
  const target=d.profile.goals[k], value=facts[k]??0
- return <div key={k}><div className="row barText"><span>{titles[k]}{missing.includes(k)&&<small> · partial</small>}</span><span><b>{fmt(facts[k])}</b> / {fmt(target)} {unit(k)}</span></div><div className="rail" style={{background:colors[k]+'22'}}><div style={{width:Math.min(100,value/target*100)+'%',background:colors[k]}}/></div></div>
+ return <div key={k}><div className="row barText"><span>{titles[k]}{missing.includes(k)&&<small> · partial</small>}</span><span><b>{fmt(facts[k])}</b> {target!=null&&<> / {fmt(target)}</>} {unit(k)}</span></div><div className="rail" style={{background:colors[k]+'22'}}><div style={{width:Math.min(100,target?value/target*100:0)+'%',background:colors[k]}}/></div></div>
  })}</div>
 }
 export function Nutrition({d,day,open}:Screen){
  const {facts,missing}=totals(d.meals.filter(m=>m.day===day)),target=d.profile.goals.kcal
- const fraction=Math.min(1,(facts.kcal??0)/target)
+ const fraction=Math.min(1,target?(facts.kcal??0)/target:0)
  return <section className="card nutrition">
  <div className="row"><h2>Daily nutrition</h2><button className="link" onClick={()=>open('nutrition')}>View details <Next/></button></div>
  <div className="nutrow"><button className="calring" onClick={()=>open('nutrition')} aria-label="See calorie totals">
  <svg viewBox="0 0 190 190" className="ring" aria-hidden><circle cx="95" cy="95" r="83" fill="none" stroke="#e5f2eb" strokeWidth="15"/><circle cx="95" cy="95" r="83" fill="none" stroke="#198561" strokeWidth="15" pathLength="100" strokeDasharray={fraction*100+' 100'} strokeLinecap="round" transform="rotate(-90 95 95)"/></svg>
- <Flame fill="#e1f5db"/><strong>{fmt(facts.kcal)}</strong><span>of {fmt(target)} kcal</span><small>{missing.includes('kcal')?'Partial total':fmt(Math.abs(target-(facts.kcal??0)))+((facts.kcal??0)>target?' over':' left')}</small></button>
+ <Flame fill="#e1f5db"/><strong>{fmt(facts.kcal)}</strong><span>{target!=null?`of ${fmt(target)} kcal`:"kcal"}</span><small>{missing.includes('kcal')?'Partial total':target==null?'No goal set':fmt(Math.abs(target-(facts.kcal??0)))+((facts.kcal??0)>target?' over':' left')}</small></button>
  <Bars d={d} day={day}/></div></section>
 }
 export function MealList({meals,open,summary=false}:{meals:Meal[],open:Open,summary?:boolean}){

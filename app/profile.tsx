@@ -1,36 +1,30 @@
 'use client'
 import {useState} from 'react'
-import {FileText,Download,ChevronRight,Pencil,Trash2,Network,Plus,Check,RotateCcw} from 'lucide-react'
-import {keys,fmt,unit,titles,stamp,showDay,nowTime,uid,reports,reportFile,labels,readingsFor,type ReportId,type Reading} from '@/lib/health'
+import {FileText,Pencil,Trash2,Network,Plus,Check} from 'lucide-react'
+import {keys,fmt,unit,titles,stamp,showDay,nowTime,uid,labels,readingsFor,initials,type HealthRecord,type Key,type Reading} from '@/lib/health'
 import {Vital,measureUnit,readingText,Spark,type Screen,type Save} from './ui'
 
 const types=['Weight','Blood pressure','Height'] as const
-const reportIds=Object.keys(reports) as ReportId[]
 export function ProfileView({d,open,day}:Screen){
  const p=d.profile
  return <div className="dash diary">
  <div className="stack"><section className="card stack">
- <div className="row"><div className="titleIcon"><span className="avatar">AM</span><div><h2>{p.name}</h2><small>Fictional profile · {p.age} years</small></div></div><button className="link" onClick={()=>open('profile')}><Pencil/> Edit</button></div>
- <div className="row rule"><span>Fitness goal</span><b>{p.goal}</b></div>
+ <div className="row"><div className="titleIcon"><span className="avatar">{initials(p.name)}</span><div><h2>{p.name}</h2>{p.age&&<small>{p.age} years</small>}</div></div><button className="link" onClick={()=>open('profile')}><Pencil/> Edit</button></div>
+ <div className="row rule"><span>Fitness goal</span><b>{p.goal||"Unspecified"}</b></div>
  <div className="row"><span>Eating habits</span><b>{p.habit||'Unspecified'}</b></div>
  <h3>Allergies & foods to avoid</h3><div className="chips">{p.avoid.map(a=><span className="tag danger" key={a}>{a}</span>)}{!p.avoid.length&&<small>None recorded</small>}</div>
- <div className="row"><h3>Report restrictions</h3><button className="link" onClick={()=>open('Reports')}>Review <ChevronRight/></button></div>
- <div className="chips">{d.rules.map(id=><span className="tag good" key={id}>{reports[id].label}</span>)}{!d.rules.length&&<small>None confirmed</small>}</div>
+ <h3>Health concerns</h3><p>{p.conditions.join(', ')||'None recorded'}</p>
  </section>
  <section className="card stack"><div className="row"><h2>Daily goals</h2><button className="link" onClick={()=>open('profile')}>Edit goals</button></div>
  <div className="facts">{keys.map(k=><div key={k}>{titles[k]}<b>{fmt(p.goals[k])} {unit(k)}</b></div>)}</div></section></div>
  <div className="stack"><section className="card"><h2>Measurement history</h2>{types.map(t=><Vital key={t} d={d} open={open} type={t}/>)}<button className="dashed" onClick={()=>open('measure')}><Plus/>Add measurement</button></section>
- <section className="card stack"><h2>Demo settings</h2><p>Use sample values only. These checks cannot diagnose illness or guarantee that a food is safe.</p><button className="soft" onClick={()=>open('graph')}><Network/>My knowledge graph</button><button className="soft" onClick={()=>open('reset')}><RotateCcw/>Reset demo data</button></section></div>
+ <section className="card stack"><h2>Your data</h2><button className="soft" onClick={()=>open('graph')}><Network/>My knowledge graph</button></section></div>
  </div>
 }
 export function ReportView({d,open}:Screen){
- return <div className="stack"><div className="hint">Fictional samples only. Open a report here or download it and try a simulated upload. Keep real health records private.</div>
- <div className="dash">{reportIds.map(id=>{
- const r=reports[id]
- return <section className="card stack" key={id}><div className="row"><span className="bubble"><FileText/></span><span className={'tag '+(d.rules.includes(id)?'good':'')}>{d.rules.includes(id)?'Confirmed':d.reports.includes(id)?'Dismissed':'Sample report'}</span></div><div><h2>{r.name}</h2><small>{r.date} · Alex Morgan</small></div><p>{r.line}</p><div className="actions">
- <a className="soft inline" href={'data:text/plain;charset=utf-8,'+encodeURIComponent(reportFile(id))} download={'healthbuddy-'+id+'.txt'}><Download/>Sample file</a>
- <button className="solid" onClick={()=>open('report',id)}>Review</button></div></section>})}</div>
- <section className="card stack"><h2>How restrictions work</h2><p>Only a limit you confirm will affect a product check. You can dismiss it later. These examples are fictional and do not set clinical targets.</p></section></div>
+ return <section className="card stack"><h2>Health records</h2><p>Add your own notes and any nutrition limits you already follow.</p>
+ {d.records.length?d.records.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(record=>
+ <button className="line" key={record.id} onClick={()=>open('record',record)}><div><b>{record.title}</b><small>{showDay(record.date)}</small></div><FileText/></button>):<p>No health records yet.</p>}</section>
 }
 export function HealthDialogs({d,open,name,arg,save}:Screen&{name:string,arg:any,save:Save}){
  const [avoid,setAvoid]=useState(d.profile.avoid),[extra,setExtra]=useState(''),[error,setError]=useState('')
@@ -38,17 +32,22 @@ export function HealthDialogs({d,open,name,arg,save}:Screen&{name:string,arg:any
  const [confirm,setConfirm]=useState(false)
  if(name==='profile')return <form className="stack" onSubmit={async e=>{
  e.preventDefault();const f=new FormData(e.currentTarget)
- const goals={...d.profile.goals};for(const k of keys)goals[k]=Number(f.get(k))
- await save({...d,profile:{...d.profile,age:Number(f.get('age')),goal:String(f.get('goal')).trim(),habit:String(f.get('habit')).trim(),avoid,goals}},'Profile updated')
+ const goals=Object.fromEntries(keys.flatMap(key=>f.get(key)?[[key,Number(f.get(key))]]:[]))
+ const conditions=[...new Set(String(f.get('conditions')).split(',').map(x=>x.trim()).filter(Boolean))]
+ if(conditions.length>30||conditions.some(x=>x.length>120)){setError('Use up to 30 health concerns with 120 characters each.');return}
+ await save({...d,consentedAt:d.consentedAt||new Date().toISOString(),profile:{name:String(f.get('name')).trim(),age:f.get('age')?Number(f.get('age')):undefined,goal:String(f.get('goal')).trim(),habit:String(f.get('habit')).trim(),conditions,avoid,goals}},'Profile saved')
  }}>
- <div className="hint">Edit Alex’s fictional profile. Use sample values only.</div>
- <div className="pair"><label>Age<input name="age" required type="number" min={18} max={130} defaultValue={d.profile.age}/></label>
- <label>Fitness goal<input name="goal" required maxLength={105} defaultValue={d.profile.goal}/></label></div>
+ <label>Display name<input name="name" maxLength={120} required defaultValue={d.profile.name} autoComplete="nickname"/></label>
+ <div className="pair"><label>Age<input name="age" type="number" min={18} max={130} defaultValue={d.profile.age}/></label>
+ <label>Fitness goal<input name="goal" maxLength={105} defaultValue={d.profile.goal}/></label></div>
  <label>Eating habits<input name="habit" maxLength={150} defaultValue={d.profile.habit}/></label>
+ <label>Health concerns <small>Optional, separated by commas</small><input name="conditions" maxLength={1000} defaultValue={d.profile.conditions.join(", ")}/></label>
  <h3>Allergies & foods to avoid</h3>
  <div className="chips">{[...new Set([...labels,...avoid])].map(x=><button type="button" key={x} aria-pressed={avoid.includes(x)} className={'chip '+(avoid.includes(x)?'active':'')} onClick={()=>setAvoid(a=>a.includes(x)?a.filter(v=>v!==x):[...a,x])}>{avoid.includes(x)&&<Check size={14}/>}{x}</button>)}</div>
  <div className="inline"><input placeholder="Other ingredient (exact wording)" aria-label="Other ingredient" value={extra} maxLength={60} onChange={e=>setExtra(e.target.value)}/><button type="button" className="soft" disabled={!extra.trim()} onClick={()=>{setAvoid([...new Set([...avoid,extra.trim()])]);setExtra('')}}>Add</button></div>
- <h3>Daily goals</h3><div className="grid3">{keys.map(k=><label key={k}>{titles[k]} ({unit(k)})<input required type="number" min="0.1" step="any" max="100000" name={k} defaultValue={d.profile.goals[k]}/></label>)}</div>
+ <h3>Daily goals</h3><div className="grid3">{keys.map(k=><label key={k}>{titles[k]} ({unit(k)})<input type="number" min="0.1" step="any" max="100000" name={k} defaultValue={d.profile.goals[k]}/></label>)}</div>
+ {error&&<p className="error" role="alert">{error}</p>}
+ {!d.consentedAt&&<label className="check"><input type="checkbox" required/>I agree to store the information I enter with my signed-in account in Health Buddy and its Neo4j database. Enter only your own information. Leave out documents and records covered by HIPAA.</label>}
  <button className="solid">Save profile</button></form>
  if(name==='trend'){
  const entries=readingsFor(d,arg)
@@ -64,18 +63,24 @@ export function HealthDialogs({d,open,name,arg,save}:Screen&{name:string,arg:any
  <label>Measurement<select disabled={!!arg?.id} value={type} onChange={e=>setType(e.target.value as Reading['type'])}>{types.map(t=><option key={t}>{t}</option>)}</select></label>
  <label>Date and time<input name="when" required type="datetime-local" max={stamp()+'T'+nowTime()} defaultValue={arg?.when||stamp()+'T'+nowTime()}/></label>
  <div className="pair" key={type}><label>{type==='Blood pressure'?'Systolic':type} ({measureUnit(type)})<input name="value" type="number" step="0.1" min=".1" max="1000" defaultValue={arg?.value} required/></label>{type==='Blood pressure'&&<label>Diastolic (mmHg)<input name="low" type="number" min={1} max={500} defaultValue={arg?.low} required/></label>}</div>
- {error&&<small className="dangerText">{error}</small>}<small>Fictional measurements only.</small><div className="actions">{arg?.id&&<button className="link dangerText" type="button" onClick={async()=>{if(!confirm){setConfirm(true);return}if(await save({...d,readings:d.readings.filter(r=>r.id!==arg.id)},'Reading deleted'))open('trend',type)}}><Trash2/>{confirm?'Confirm deletion':'Delete'}</button>}<button className="solid">Save reading</button></div></form>
- if(name==='upload')return <div className="stack"><p>Choose an unmodified sample text file from the Reports page. The browser checks the file locally and only submits a recognized sample ID.</p><label>Sample report<input type="file" accept=".txt" onChange={async e=>{
-  const file=e.target.files?.[0];if(!file)return
-  const text=file.size<2048?(await file.text()).replace(/\r/g,''):''
-  const match=reportIds.find(k=>text===reportFile(k))
-  if(match)open('report',match);else setError('This file is not a Health Buddy sample. Download a sample file from Reports.')
- }}/></label>{error&&<div className="error">{error}</div>}</div>
- const id=arg as ReportId,r=reports[id]
- function toggle(accept:boolean){
- const rules=d.rules.filter(k=>k!==id);if(accept)rules.push(id)
- save({...d,rules,reports:[...new Set([...d.reports,id])]},accept?'Restriction confirmed':'Restriction dismissed')
- }
- return <div className="stack"><div className="box text">{reportFile(id)}</div><p>Apply this limit when checking a snack?</p><div className="hint">{r.label}</div>
- <div className="actions"><button className="soft" onClick={()=>toggle(false)}>Dismiss</button><button className="solid" onClick={()=>toggle(true)}>Confirm restriction</button></div></div>
+ {error&&<small className="dangerText">{error}</small>}<div className="actions">{arg?.id&&<button className="link dangerText" type="button" onClick={async()=>{if(!confirm){setConfirm(true);return}if(await save({...d,readings:d.readings.filter(r=>r.id!==arg.id)},'Reading deleted'))open('trend',type)}}><Trash2/>{confirm?'Confirm deletion':'Delete'}</button>}<button className="solid">Save reading</button></div></form>
+ if(name!=='record')return null
+ const record=arg as HealthRecord|undefined
+ return <form className="stack" onSubmit={async e=>{
+   e.preventDefault()
+   const form=new FormData(e.currentTarget)
+   const nutrient=String(form.get('nutrient')) as Key|''
+   const limit=Number(form.get('limit'))
+   if(Boolean(nutrient)!==(limit>0)){setError('Enter both a nutrient and a limit, or leave both blank.');return}
+   const entry:HealthRecord={id:record?.id||uid(),date:String(form.get('date')),title:String(form.get('title')).trim(),notes:String(form.get('notes')).trim(),...(nutrient?{nutrient,limit}:{})}
+   await save({...d,records:[...d.records.filter(x=>x.id!==entry.id),entry]},'Health record saved')
+ }}>
+ <label>Title<input name="title" required maxLength={120} defaultValue={record?.title}/></label>
+ <label>Date<input name="date" type="date" max={stamp()} required defaultValue={record?.date||stamp()}/></label>
+ <label>Notes<textarea name="notes" rows={3} maxLength={2000} defaultValue={record?.notes}/></label>
+ <div className="pair"><label>Nutrient (optional)<select name="nutrient" defaultValue={record?.nutrient||''}><option value="">None</option>{keys.map(k=><option key={k} value={k}>{titles[k]} ({unit(k)})</option>)}</select></label>
+ <label>Limit per serving<input name="limit" type="number" min="0.1" max="100000" step="any" defaultValue={record?.limit}/></label></div>
+ {error&&<p className="error" role="alert">{error}</p>}
+ <div className="actions">{record&&<button className="link dangerText" type="button" onClick={()=>{if(!confirm){setConfirm(true);return}void save({...d,records:d.records.filter(x=>x.id!==record.id)},'Health record deleted')}}><Trash2/>{confirm?'Confirm deletion':'Delete'}</button>}<button className="solid">Save record</button></div>
+ </form>
 }

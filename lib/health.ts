@@ -14,27 +14,24 @@ const values=z.object({kcal:num,protein:num,carbs:num,fat:num,sugar:num,sodium:n
 export type Facts=Partial<z.infer<typeof values>>
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const portion=z.object({name:title,quantity:amount,measure:z.string().max(80)})
-const dish=z.object({
+export const foodSchema=z.object({
  id,name:title,measure:title,facts:values.partial(),img:z.enum(['oats','greens','toast','granola','fruit','dal']).optional(),
  parts:z.array(portion).max(100).optional(),yield:amount.optional(),source:z.string().max(140).optional(),
  ingredients:z.string().max(6000).optional(),barcode:z.string().max(18).optional()
 })
-const meal=z.object({id,day:date,time:z.string().regex(/^\d{2}:\d{2}$/),kind:z.enum(kinds),food:dish,qty:amount})
+const meal=z.object({id,day:date,time:z.string().regex(/^\d{2}:\d{2}$/),kind:z.enum(kinds),food:foodSchema,qty:amount})
 const reading=z.object({id,when:z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),type:z.enum(['Weight','Blood pressure','Height']),value:amount,low:amount.optional()})
-const profile=z.object({name:title,age:z.number().int().min(18).max(130),goal:title,habit:z.string().max(160),avoid:z.array(title).max(30),goals:values})
-const scan=z.object({id,food:dish,day:date,at:z.string().max(40),result:title,lines:z.array(z.string().max(400)).max(80),complete:z.boolean()})
-export const schema=z.object({profile,readings:z.array(reading).max(1500),meals:z.array(meal).max(3000),recipes:z.array(dish).max(250),checks:z.array(scan).max(500),reports:z.array(z.enum(['salt','sweets'])).max(2),rules:z.array(z.enum(['salt','sweets'])).max(2)})
+const profile=z.object({name:title,age:z.number().int().min(18).max(130).optional(),goal:z.string().trim().max(120),habit:z.string().max(160),avoid:z.array(title).max(30),goals:values.partial(),conditions:z.array(title).max(30).default([])})
+const scan=z.object({id,food:foodSchema,day:date,at:z.string().max(40),result:title,lines:z.array(z.string().max(400)).max(80),complete:z.boolean(),personalized:z.boolean().optional()})
+const record=z.object({id,date,title,notes:z.string().trim().max(2000),nutrient:z.enum(keys).optional(),limit:amount.optional()})
+export const schema=z.object({profile,readings:z.array(reading).max(1500),meals:z.array(meal).max(3000),recipes:z.array(foodSchema).max(250),checks:z.array(scan).max(500),records:z.array(record).max(200).default([]),consentedAt:z.string().datetime().optional()})
 export type Data=z.infer<typeof schema>
-export type Food=z.infer<typeof dish>
+export type Food=z.infer<typeof foodSchema>
 export type Meal=z.infer<typeof meal>
 export type Reading=z.infer<typeof reading>
 export type Scan=z.infer<typeof scan>
 export type Profile=Data['profile']
-export type ReportId=Data['reports'][number]
-export const reports={
- salt:{name:'Sodium review',date:'12 Nov 2026',line:'Limit sodium to 300 mg per snack.',label:'300 mg sodium per snack',key:'sodium' as Key,limit:300},
- sweets:{name:'Nutrition follow-up',date:'26 Nov 2026',line:'Limit added sugar to 6 g per snack.',label:'6 g added sugar per snack',key:'added' as Key,limit:6}
-}
+export type HealthRecord=Data['records'][number]
 export const uid=()=>crypto.randomUUID()
 export const stamp=(n:Date=new Date())=>[n.getFullYear(),String(n.getMonth()+1).padStart(2,'0'),String(n.getDate()).padStart(2,'0')].join('-')
 export const shift=(day:string,delta:number)=>{const x=new Date(day+'T12:00');x.setDate(x.getDate()+delta);return stamp(x)}
@@ -91,23 +88,8 @@ export const foods=[
  item('paneer','Paneer','100 g',265,18,2,21,2,22,0),
  item('oat','Rolled oats','100 g',379,13,68,6.5,1,6,0)
 ]
-export function seed(today=stamp()):Data{
- const profile={name:'Alex Morgan',age:35,goal:'Weight management',habit:'Balanced diet',avoid:['Milk'],goals:{kcal:2000,protein:100,carbs:250,fat:65,sugar:90,added:25,sodium:2000}}
- const readings:Reading[]=[]
- const weights=[82.5,82,82.2,81.9,81.2,81.3,80.8,81.1,80.5,80.6,80.2,80.5]
- const pressures=[128,130,125,126,122,125,120,124,123,118,122,120]
- weights.forEach((value,i)=>{
-   const when=shift(today,3*(i-11))+'T07:30'
-   readings.push({id:'w'+i,when,type:'Weight',value},{id:'b'+i,when,type:'Blood pressure',value:pressures[i],low:[84,86,82,85,80,82,79,82,81,77,81,80][i]})
- })
- readings.push({id:'height',when:today+'T07:30',type:'Height',value:175})
- const meals:Meal[]=[{id:'breakfast',day:today,kind:'Breakfast',time:'08:15',food:foods[0],qty:1},{id:'lunch',kind:'Lunch',day:today,time:'12:45',food:foods[1],qty:1},{id:'snack',kind:'Snack',day:today,time:'15:30',food:foods[2],qty:1}]
- for(let n=1;n<=5;n++)meals.push(...meals.slice(0,3).map((m,i)=>({...m,id:m.id+n,day:shift(today,-n),food:foods[(i+n)%6]})),{id:'dinner'+n,kind:'Dinner',day:shift(today,-n),time:'19:15',food:foods[4],qty:1})
- const bar:Food={id:'demo-bar',name:'Chocolate protein bar',ingredients:'Oats, dates, cocoa, milk, almonds',measure:'1 bar (45 g)',source:'Demo label',facts:{kcal:190,protein:11,sugar:12,added:8,fat:6,carbs:22}}
- const check:Scan={id:'demo-check',food:bar,day:today,at:'10:30',result:'Avoid',lines:['Listed ingredient • Milk matches your avoid list.','Missing • Sodium needed for Sodium review.'],complete:false}
- return {profile,readings,meals,reports:['salt'],rules:['salt'],recipes:[],checks:[check]}
+export function emptyProfile(name:string):Data{
+ return {profile:{name,goal:'',habit:'',avoid:[],goals:{},conditions:[]},readings:[],meals:[],recipes:[],checks:[],records:[]}
 }
+export const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()
 export const readingsFor=(data:Data,type:Reading['type'])=>data.readings.filter(x=>x.type===type).sort((a,b)=>a.when.localeCompare(b.when))
-export function reportFile(key:ReportId){
- const r=reports[key]; return ['HEALTH BUDDY    /    FICTIONAL SAMPLE','',r.name,r.date,'Example patient: Alex Morgan','',r.line,'','Demonstration only. This file is not medical advice.'].join('\n')
-}

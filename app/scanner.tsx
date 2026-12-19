@@ -3,7 +3,7 @@ import {useState} from 'react'
 import {CheckCircle,ScanLine,AlertTriangle,ChevronRight,Search,History,Plus} from 'lucide-react'
 import {stamp,uid,type Scan,type Facts,type Food,keys,unit,titles,fmt,nowTime} from '@/lib/health'
 import {type Screen,type Save,Status} from './ui'
-import {assess,scale,labelFacts} from '@/lib/assess'
+import {scale,labelFacts} from '@/lib/assess'
 import {Capture,barcode,Numbers,recognize} from './capture'
 
 export function Scanner({d,day,open,save,previous}:Screen&{save:Save,previous?:Scan}){
@@ -12,9 +12,6 @@ export function Scanner({d,day,open,save,previous}:Screen&{save:Save,previous?:S
  const [code,setCode]=useState(f?.barcode||''),[name,title]=useState(f?.name||''),[text,entry]=useState(f?.ingredients||''),[measure,size]=useState(f?.measure||'1 serving'),[facts,change]=useState<Facts>(f?.facts||{}),[source,from]=useState(f?.source||'Manual label')
  const [verified,verify]=useState(false),[grams,weight]=useState(''),[edit,setEdit]=useState(!!previous),[picture,preview]=useState('')
  const [openFacts,expand]=useState(!!previous)
- function sample(){
- mode('Enter text');note('Fictional label · sodium is missing.');setCode('');title('Chocolate protein bar');entry('Oats, dates, almonds, cocoa, whey powder. Enthält Milch. May contain peanuts.');size('1 bar (45 g)');change({kcal:190,protein:11,added:8,sugar:12,carbs:22,fat:6});from('Demo label');verify(true);setEdit(true);expand(true);weight('');preview('')
- }
  async function lookup(id:string){
   progress('Looking up product…');note('');setCode(id);verify(false);setEdit(true)
   try{
@@ -45,8 +42,15 @@ export function Scanner({d,day,open,save,previous}:Screen&{save:Save,previous?:S
  const ready=edit||tab!=='Barcode'
  async function check(){
  const food:Food={id:f?.id||uid(),ingredients:text.trim(),barcode:code||undefined,name:name.trim()||'Label check',facts:grams?scale(facts,Number(grams)/100):facts,measure:grams?grams+(/ml/i.test(measure)&&!/100 g/i.test(measure)?' ml':' g'):measure.trim()||'1 serving',source}
- const s:Scan={id:previous?.id||uid(),day:previous?.day||day,at:nowTime(),food,...assess(d,food,day,verified)}
- if(await save({...d,checks:[s,...d.checks.filter(x=>x.id!==s.id)].slice(0,500)},''))open('result',s)
+ progress('Checking label…')
+ try{
+  const response=await fetch('/api/assessment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({food,day,verified})})
+  if(!response.ok)throw Error('Assessment unavailable')
+  const result=await response.json() as Pick<Scan,'result'|'lines'|'complete'|'personalized'>
+  const s:Scan={id:previous?.id||uid(),day:previous?.day||day,at:nowTime(),food,...result}
+  if(await save({...d,checks:[s,...d.checks.filter(x=>x.id!==s.id)].slice(0,500)},''))open('result',s)
+ }catch{note('Could not check this label. Try again.')}
+ finally{progress('')}
  }
  return <div className="stack">
  <div className="tabs">{['Barcode','Label photo','Enter text'].map(x=><button key={x} disabled={!!busy} className={tab===x?'active':''} onClick={()=>{mode(x);note('');preview('')}}>{x}</button>)}</div>
@@ -68,7 +72,7 @@ export function Scanner({d,day,open,save,previous}:Screen&{save:Save,previous?:S
  {/^100\s*(g|ml)/i.test(measure)&&<label>Portion to check (same units)<input type="number" value={grams} min=".1" step="any" max="5000" placeholder="100" onChange={e=>weight(e.target.value)}/></label>}</div></details>
  <button className="solid" disabled={!!busy||(!text.trim()&&!keys.some(k=>facts[k]!=null))||Number(grams)<0||Object.values(facts).some(n=>n!=null&&n<0)} onClick={check}><ScanLine/>Check product</button>
  </>}
- <div className="row"><button disabled={!!busy} className="link" onClick={sample}>Try a sample label</button><button className="link" onClick={()=>open('history')}><History/>Scan history</button></div>
+ <div className="row"><button className="link" onClick={()=>open('history')}><History/>Scan history</button></div>
  <small>Product data by <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL</a>. Always check the actual packaging.</small>
  </div>
 }
@@ -78,6 +82,7 @@ export function Result({scan:s,open}:Screen&{scan:Scan}){
  <div className="stack tight">{s.lines.map((l,i)=><div key={i} className={l.startsWith('Listed')?'error':/^(Above|Missing|Possible|Check)/.test(l)?'hint warn':'hint'}>{l}</div>)}</div>
  {!s.complete&&<b className="notice">Incomplete check · Add missing details or verify the label.</b>}
  <div className="box"><b>Original label</b><p className="text">{s.food.ingredients||'Not supplied'}</p>{s.food.source==='Open Food Facts'&&<a href={'https://world.openfoodfacts.org/product/'+s.food.barcode} target="_blank" rel="noreferrer">Open Food Facts · ODbL</a>}</div>
+ {s.personalized===false&&<button className="soft" onClick={()=>open('plus')}>Upgrade for profile-based checks</button>}
  <small>Only the listed text and available values were checked. Ingredients can change. This result cannot guarantee allergy safety.</small>
  <button className="solid" onClick={()=>open('scan',s)}>{s.complete?'Review label':'Add or correct details'}</button>
  <div className="row"><button className="link" onClick={()=>open('scan')}>New scan</button><button className="link" onClick={()=>open('add',{food:s.food})}><Plus/>Log if eaten</button></div>

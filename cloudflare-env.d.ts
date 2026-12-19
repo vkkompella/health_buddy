@@ -7,5 +7,9 @@ declare namespace Cloudflare {
     NEO4J_USERNAME?:string;
     NEO4J_PASSWORD?:string;
     OPENAI_API_KEY?:string;
+    RAZORPAY_KEY_ID?:string;
+    RAZORPAY_KEY_SECRET?:string;
+    RAZORPAY_PLAN_ID?:string;
+    RAZORPAY_WEBHOOK_SECRET?:string;
   }
 }

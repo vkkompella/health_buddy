@@ -18,3 +18,10 @@ export const verifiedPayments = sqliteTable("verified_payments", {
   periodStart: text("period_start"),
   periodEnd: text("period_end"),
 });
+
+export const subscriptionCheckouts = sqliteTable("subscription_checkouts", {
+  owner: text("owner").primaryKey(),
+  reference: text("reference").notNull().unique(),
+  subscriptionId: text("subscription_id").unique(),
+  url: text("url"),
+});

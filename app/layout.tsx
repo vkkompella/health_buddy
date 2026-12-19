@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Health Buddy | Personal nutrition & health",
-  description: "Check food labels, review your nutrition and explore a fictional health profile.",
+  description: "Check food labels, review your nutrition and manage your health profile.",
   icons: { icon: "/favicon.svg" },
 };
 export default function Layout({children}:{children:React.ReactNode}) {

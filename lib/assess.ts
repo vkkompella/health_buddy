@@ -1,4 +1,4 @@
-import {keys,fmt,unit,titles,totals,reports, type Facts,type Food,type Data,type Key} from './health.ts'
+import {keys,fmt,unit,titles,totals, type Facts,type Food,type Data,type Key} from './health.ts'
 
 const aliases:Record<string,RegExp>={
  Milk:/\b(?:milk(?:powder|fat|solids)?|dairy|lactose|cheese|cream|whey|butter|casein(?:ate)?|curd|ghee|paneer|yogh?urt)\b|milch|sahne|molke|käse|joghurt|laktose|दूध|दुग्ध|मक्खन|पनीर|दही|घी|लैक्टोज/i,
@@ -31,7 +31,7 @@ export function assess(data:Data,food:Food,day:string,verified:boolean){
  const direct=found.some(x=>!x.possible)
  const lines=found.map(m=>(m.possible?'Possible trace • ':'Listed ingredient • ')+m.item+' matches your avoid list.')
  const today=totals(data.meals.filter(m=>m.day===day))
- const limits=data.rules.map(k=>reports[k])
+ const limits=data.records.flatMap(r=>r.nutrient&&r.limit!=null?[{key:r.nutrient,limit:r.limit,name:r.title,label:fmt(r.limit)+' '+unit(r.nutrient)+' per serving'}]:[])
  let high=false
  for(const limit of limits){
    const n=food.facts[limit.key]
@@ -44,7 +44,7 @@ export function assess(data:Data,food:Food,day:string,verified:boolean){
  const required:Key[]=['kcal','protein','sugar','sodium']
  const missing=required.filter(k=>food.facts[k]==null)
  for(const k of [...required,'added'] as Key[]){
-  const n=food.facts[k],goal=data.profile.goals[k];if(n==null)continue
+  const n=food.facts[k],goal=data.profile.goals[k];if(n==null||goal==null)continue
   const amount=(today.facts[k]??0)+n
   const over=k!=='protein'&&amount>goal
   if(over)high=true

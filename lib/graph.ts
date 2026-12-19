@@ -1,7 +1,7 @@
-import {reports,type Data,type Food} from './health.ts'
+import {type Data,type Food} from './health.ts'
 
-export type NodeKind='Measurement'|'Report'|'Restriction'|'Food'|'Ingredient'|'Payment'
-export type Link='HAS_MEASUREMENT'|'HAS_REPORT'|'DOCUMENTS'|'CONFIRMED'|'ALLERGIC_TO'|'CHECKED'|'CONTAINS'|'ATE'|'SAVED'|'MADE_PAYMENT'
+export type NodeKind='Measurement'|'HealthRecord'|'HealthConcern'|'Food'|'Ingredient'|'Payment'
+export type Link='HAS_MEASUREMENT'|'HAS_HEALTH_RECORD'|'HAS_HEALTH_CONCERN'|'AVOIDS'|'CHECKED'|'CONTAINS'|'ATE'|'SAVED'|'MADE_PAYMENT'
 export type Vertex={key:string,kind:NodeKind,props:Record<string,unknown>}
 export type Edge={from:string,to:string,type:Link,props:Record<string,unknown>}
 export type Payment={id:string,amountPaise:number,currency:string,paidAt:string,subscriptionId:string|null,periodStart:string|null,periodEnd:string|null}
@@ -13,14 +13,10 @@ export function project(d:Data,payments:Payment[]=[]){
  }
  function edge(type:Link,to:string,props:Edge['props']={},from='me'){edges.push({type,from,to,props})}
  const ingredient=(s:string)=>node('Ingredient',s.toLowerCase(),{name:s})
- d.profile.avoid.forEach(a=>edge('ALLERGIC_TO',ingredient(a)))
+ d.profile.avoid.forEach(a=>edge('AVOIDS',ingredient(a)))
  d.readings.forEach(x=>edge('HAS_MEASUREMENT',node('Measurement',x.id,{...x,unit:x.type==='Weight'?'kg':x.type==='Height'?'cm':'mmHg'})))
- for(const id of d.reports){
-  const r=reports[id],record=node('Report',id,{name:r.name,date:r.date,sample:true})
-  const rule=node('Restriction',id,{name:r.label,nutrient:r.key,limit:r.limit,source:r.line})
-  edge('HAS_REPORT',record);edge('DOCUMENTS',rule,{},record)
-  if(d.rules.includes(id))edge('CONFIRMED',rule)
- }
+ for(const concern of d.profile.conditions)edge('HAS_HEALTH_CONCERN',node('HealthConcern',concern.toLowerCase(),{name:concern,source:'self-reported'}))
+ for(const record of d.records)edge('HAS_HEALTH_RECORD',node('HealthRecord',record.id,{...record,name:record.title,source:'self-reported'}))
  const food=(f:Food)=>{
    if(nodes.has('Food:'+f.id))return 'Food:'+f.id
    const key=node('Food',f.id,{name:f.name,measure:f.measure,barcode:f.barcode,...f.facts,source:f.source,description:f.ingredients,servings:f.yield})
@@ -37,18 +33,18 @@ export function project(d:Data,payments:Payment[]=[]){
 }
 
 // Only fixed labels and relationship types enter the statement. All content is parameterized.
-const kinds:NodeKind[]=['Measurement','Food','Report','Restriction','Ingredient']
-const links:Link[]=['HAS_MEASUREMENT','HAS_REPORT','DOCUMENTS','CONFIRMED','ALLERGIC_TO','CHECKED','CONTAINS','ATE','SAVED']
+const kinds:NodeKind[]=['Measurement','Food','HealthRecord','HealthConcern','Ingredient']
+const links:Link[]=['HAS_MEASUREMENT','HAS_HEALTH_RECORD','HAS_HEALTH_CONCERN','AVOIDS','CHECKED','CONTAINS','ATE','SAVED']
 export const cypher=[
  'MERGE (p:HealthBuddy:Person {owner:$owner, key:"me"}) ON CREATE SET p.rev=0',
  'SET p.rev=p.rev+0 WITH p WHERE p.rev<=$expected',
- 'OPTIONAL MATCH (old:HealthBuddy {owner:$owner}) WHERE old <> p AND NOT old:Payment WITH p,collect(old) AS obsolete',
+ 'OPTIONAL MATCH (old:HealthBuddy {owner:$owner}) WHERE old <> p AND NOT old:Payment WITH p,collect(old) AS obsolete,p.subscriptionPaid AS paid,p.subscriptionPaidAt AS paidAt,p.subscriptionPaidThrough AS paidThrough',
  'FOREACH (n IN obsolete | DETACH DELETE n)',
- 'SET p=$person,p.owner=$owner,p.key="me",p.rev=$expected+1,p.snapshot=$body',
+ 'SET p=$person,p.owner=$owner,p.key="me",p.rev=$expected+1,p.subscriptionPaid=coalesce(paid,false),p.subscriptionPaidAt=paidAt,p.subscriptionPaidThrough=paidThrough',
  ...kinds.map(k=>'FOREACH (row IN [n IN $nodes WHERE n.kind="'+k+'"] | CREATE (n:HealthBuddy:'+k+') SET n=row.props,n.owner=$owner,n.key=row.key)'),
- 'WITH p UNWIND $edges AS rel MATCH (a:HealthBuddy {owner:$owner,key:rel.from}),(b:HealthBuddy {owner:$owner,key:rel.to})',
+ 'WITH p CALL (p) { UNWIND $edges AS rel MATCH (a:HealthBuddy {owner:$owner,key:rel.from}),(b:HealthBuddy {owner:$owner,key:rel.to})',
  ...links.map(k=>'FOREACH (_ IN CASE WHEN rel.type="'+k+'" THEN [1] ELSE [] END | CREATE (a)-[e:'+k+']->(b) SET e=rel.props)'),
- 'RETURN count(rel) AS linked'
+ 'RETURN count(rel) AS linked } RETURN linked'
 ].join('\n')
 
 // Called only for payment records that have been verified server-side.
@@ -58,5 +54,7 @@ export const billingCypher=[
  'MERGE (n:HealthBuddy:Payment {owner:$owner,key:row.key})',
  'SET n=row.props,n.owner=$owner,n.key=row.key',
  'MERGE (p)-[:MADE_PAYMENT]->(n)',
- 'RETURN count(n) AS linked'
+ 'WITH p,count(n) AS linked,max(n.paidAt) AS paidAt,max(n.periodEnd) AS paidThrough',
+ 'SET p.subscriptionPaid=true,p.subscriptionPaidAt=CASE WHEN p.subscriptionPaidAt IS NULL OR p.subscriptionPaidAt<paidAt THEN paidAt ELSE p.subscriptionPaidAt END,p.subscriptionPaidThrough=CASE WHEN p.subscriptionPaidThrough IS NULL OR p.subscriptionPaidThrough<paidThrough THEN paidThrough ELSE p.subscriptionPaidThrough END',
+ 'RETURN linked'
 ].join('\n')
