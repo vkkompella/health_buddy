@@ -12,6 +12,10 @@ A working personalized food and health assistant prototype for a hackathon. [Ope
 
 This is a prototype with fictional health data. Food checks are informational and cannot establish medical or allergy safety. Medical report import is simulated with included samples. AI photo recognition requires separate configuration and consent; it is not needed for the core demo. Subscription billing and AQI are future work.
 
+## Plus checkout status
+
+The Upgrade screen links to the owner's [Razorpay payment page](https://razorpay.me/@vamsikiran) and displays the intended ₹30/month price. That generic page requires the buyer to enter ₹30 manually. It is not a recurring subscription checkout and does not confirm payment to this application. The app therefore does not grant Plus entitlement after payment. A working paid tier requires a Razorpay subscription plan, server-side API credentials, signed webhook verification, and account-linked entitlement storage. Do not describe the current link as automatic subscription activation.
+
 ## Stack
 
 TypeScript, React, Vinext, Cloudflare Workers, D1, Neo4j Aura, Open Food Facts, ZXing, Tesseract.js, and MediaPipe.

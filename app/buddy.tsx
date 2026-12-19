@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState,type ReactNode} from 'react'
-import {LayoutDashboard,NotebookText,HeartPulse,Files,Plus,ChevronDown,Check,TriangleAlert,ScanBarcode,Settings2,History as Time,RotateCcw,Menu,X,Database,Utensils,Network,Leaf} from 'lucide-react'
+import {LayoutDashboard,NotebookText,HeartPulse,Files,Plus,ChevronDown,Check,TriangleAlert,ScanBarcode,Settings2,History as Time,RotateCcw,Menu,X,Database,Utensils,Network,Leaf,Sparkles,ShieldCheck} from 'lucide-react'
 import {type Data,type Reading,type Meal,type Scan,stamp,keys,unit,fmt,titles,showDay,readingsFor,totals} from '@/lib/health'
 import {type Screen,type Save,Home,DateBar,Dialog,History,Bars,MealList} from './ui'
 import {ProfileView,ReportView,HealthDialogs} from './profile'
@@ -55,17 +55,25 @@ export default function Buddy(){
  else if(n==='scan'){heading='Food scanner';body=<Scanner {...view} previous={a} save={save}/>}
  else if(n==='result'){heading='Product check';body=<Result {...view} scan={a}/>}
  else if(n==='graph'){heading='My knowledge graph';body=<Graph d={d} storage={storage}/>}
+ else if(n==='plus'){heading='Health Buddy Plus';body=<div className="stack plusOffer">
+  <div className="plusPrice"><span><Sparkles/> Plus plan</span><strong>₹30 <small>/ month</small></strong></div>
+  <p>Personalize your food checks with your health profile, goals, food habits, and saved history.</p>
+  <div className="plusFeatures"><span><Check/> Profile-based ingredient checks</span><span><Check/> Custom goals and meal history</span><span><Check/> Your own knowledge graph</span></div>
+  <div className="hint"><ShieldCheck/> This Razorpay page asks you to enter ₹30. It does not start automatic monthly billing or activate Plus in Health Buddy yet. This prototype uses fictional sample health data.</div>
+  <a className="solid plusCheckout" href="https://razorpay.me/@vamsikiran" target="_blank" rel="noopener noreferrer">Open Razorpay payment page</a>
+ </div>}
  else if(n){heading=({profile:'Edit demo profile',measure:a?.id?'Edit measurement':'Add measurement',trend:a+' history',report:'Review sample report',upload:'Simulate report upload'} as Record<string,string>)[n]||'Health profile'
  body=<HealthDialogs {...view} name={n} arg={a} save={save}/>}
  return <>
  <header><div className="wrap header">
  <button className="logo" onClick={()=>open('Overview')}><img src="/favicon.svg" alt="" width="38" height="38"/>Health Buddy</button>
  <nav>{nav.map(([name,Icon])=><button className={tab===name?'active':''} aria-current={tab===name?'page':undefined} onClick={()=>open(name)} key={name}><Icon/>{name}</button>)}</nav>
- <div className="person"><button className="account" aria-expanded={menu} aria-label="Profile menu" onClick={()=>setMenu(!menu)}><span className="avatar">AM</span><span><b>Alex Morgan</b><small>Demo profile</small></span><ChevronDown/></button>
+ <div className="person"><button className="upgrade" onClick={()=>open('plus')}><Sparkles/> Upgrade</button><button className="account" aria-expanded={menu} aria-label="Profile menu" onClick={()=>setMenu(!menu)}><span className="avatar">AM</span><span><b>Alex Morgan</b><small>Demo profile</small></span><ChevronDown/></button>
  {menu&&<><button aria-label="Close menu" className="shield" onClick={()=>setMenu(false)}/><div className="menu">
  <button onClick={()=>open('profile')}><Settings2/>Edit demo profile</button>
  <button onClick={()=>open('history')}><Time/>Scan history</button>
  <button onClick={()=>open('graph')}><Network/>My knowledge graph</button>
+ <button onClick={()=>open('plus')}><Sparkles/> Upgrade to Plus · ₹30</button>
  <button onClick={()=>open('reset')}><RotateCcw/>Reset demo data</button>
  <small>{storage} · {vision?'Cloud help available':'On-device only'}</small></div></>}</div>
  </div></header>
