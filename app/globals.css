@@ -16,3 +16,45 @@ input,textarea,select{font-weight:450;font-size:1rem;min-width:0;max-width:100%;
 @media(max-width:640px){.wrap{width:100%;padding-left:16px;padding-right:16px}.logo{font-size:1.25rem}.logo img{width:33px;height:33px}.header{height:68px;flex-wrap:nowrap;padding-top:0}.account .avatar{width:35px;height:35px}.account b{font-size:.83rem}.account small{font-size:.76rem}.header nav{position:fixed;bottom:0;left:0;right:0;z-index:7;background:white;padding:8px 5px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--border);gap:0;box-shadow:0 -3px 22px #21443408}.header nav button{flex-direction:column;gap:5px;padding:7px 2px;font-size:.74rem;letter-spacing:-.02em;border-radius:10px}.header nav svg{width:20px;height:20px}main.wrap{padding-bottom:90px}.top{margin:22px 0 17px;gap:14px}.top h1{font-size:1.7rem}.top .tools{justify-content:space-between;width:100%;gap:6px}.solid,.soft,.dashed{font-size:.9rem;min-height:42px;padding:0 13px;gap:6px}.datebar{min-height:42px;padding:2px;gap:1px}.datebar .icon{width:29px}.date{font-size:.82rem;gap:4px;padding:0}.date svg{width:15px}.dash{gap:14px}.card,.hero{padding:18px}.hero{min-height:195px;background-size:cover;background-position:52% center}.hero:before{background:linear-gradient(90deg,#d3eddb 0%,#d3eddb77 43%,transparent 60%)}.hero h2{font-size:1.35rem}.hero p{font-size:.89rem;margin:6px 0 15px;max-width:163px}.hero .solid{font-size:.91rem;padding:0 13px;min-height:41px}.heroWords{width:58%}.card h2{font-size:1.13rem}.link{font-size:.84rem}.nutrition .nutrow{gap:5%;grid-template-columns:40% 1fr;padding-top:16px}.bars{gap:12px}.barText,.barText span:last-child{font-size:.8rem}.barText{margin-bottom:5px;flex-wrap:wrap;gap:2px}.rail,.rail div{height:6px}.calring>span,.calring small{font-size:8cqw}.meal{gap:10px;font-size:.9rem;padding:12px 0}.meal img,.foodIcon{width:47px;height:47px}.mealName small,.kc small{font-size:.8rem}.meal>.go{display:none}.vital .bubble{width:37px;height:37px}.spark{width:28%}.vitalText b{font-size:1.26rem}.delta{font-size:.75rem}.vitalText>small:first-child{font-size:.84rem}.vital{min-height:96px}.dlg{padding:0 17px 19px}.dhead h2{font-size:1.2rem}.row{gap:6px}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:1fr 1fr}.toast{bottom:92px;white-space:nowrap;font-size:.89rem}.stack{gap:15px}.tabs button{font-size:.8rem}.pair{gap:10px}footer{font-size:.77rem;flex-wrap:wrap}.menu{min-width:236px}.person{gap:7px}.upgrade{font-size:.77rem;padding:7px 10px}.upgrade svg{width:15px;height:15px}}
 @media(max-width:385px){.wrap{padding-left:12px;padding-right:12px}.barText,.barText span:last-child{font-size:.735rem}.card{padding:14px}.date svg{display:none}.heroWords{width:62%}.account{gap:5px}.account>span:nth-child(2){display:none}.header nav button{font-size:.7rem}.calring{width:100%}.hero p{max-width:145px}}
 .setup{max-width:700px;margin:clamp(20px,7vh,72px) auto}.setup>.card{padding:clamp(20px,5vw,36px)}.setup .check{background:var(--pale);padding:14px;border-radius:12px}.account b{max-width:11rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:640px){.account b{max-width:6rem}}
+
+.dayPlan{margin:0 0 20px;border:1px solid #bbdace;background:#ecf8f2;border-radius:20px;color:#134938}
+.dayPlan summary{cursor:pointer;display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;padding:18px 22px}
+.dayPlan summary b{font-size:1.15rem}
+.dayPlan summary strong{margin-left:auto;color:#16644e}
+.dayPlan summary strong:after{content:"＋";margin-left:10px}
+.dayPlan[open] summary strong:after{content:"−"}
+.dayPlan .dash{padding:0 12px 12px}
+.dayPlan progress{width:100%;height:12px;accent-color:#197958}
+.planSlot{display:grid;gap:10px;border-top:1px solid var(--border);padding-top:16px}
+.weekStrip{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:.875rem}
+.weekStrip span{padding:9px 0;border-radius:10px;background:#eff7f3}
+.weekStrip b{display:block;margin-top:5px}
+@media(max-width:640px){.dayPlan summary{display:grid;padding:16px}.dayPlan summary strong{margin:0}.dayPlan .dash{padding:0 5px 5px}.dayPlan .card{padding:14px}.dayPlan .row{flex-wrap:wrap}}
+
+.plate{margin-bottom:20px;overflow:visible;overflow-wrap:anywhere}
+.plate .row{flex-wrap:wrap}
+.plateFields,.plateIdeas{display:grid;gap:14px}
+.plateFields{grid-template-columns:2fr 1fr 1fr auto;align-items:end}
+.plateIdeas{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.plateIdeas .chips{margin-top:auto}
+.plateSearch{position:relative}
+.plateOptions{position:absolute;top:100%;left:0;right:0;z-index:5;background:white;box-shadow:0 8px 24px #18362c22;padding:6px;border:1px solid var(--border);border-radius:14px}
+.plateOptions button{display:block;text-align:left;padding:10px;width:100%;border-radius:8px;overflow-wrap:anywhere}
+.plateOptions button:hover,.plateOptions button:focus{background:var(--pale)}
+.plusOffer a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+@media(max-width:850px){.plateFields{grid-template-columns:repeat(2,minmax(0,1fr))}.plateSearch,.plateFields .solid{grid-column:1/-1}}
+@media(max-width:480px){.account>span:nth-child(2),.account>svg{display:none}.header .logo{font-size:1.1rem;gap:6px}}
+@media(max-width:365px){.header .upgrade svg{display:none}.header .logo img{width:26px;height:26px}}
+
+.plate.card{background:linear-gradient(110deg,#e5f4dc,#f4faec);border-color:#d8e9cd;border-radius:24px}
+.discover{margin:24px 0}
+.discover .row,.discover h2{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.discover h2 svg{color:var(--green)}
+.discover .chip[aria-pressed=true]{background:#175c3a;color:white}
+.dishRail{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:14px;padding:14px 0;scrollbar-width:thin;scrollbar-color:#b9cec2 transparent}
+.dish{flex:0 0 min(335px,85%);scroll-snap-align:start;background:white;border:1px solid var(--border);border-radius:20px;overflow:hidden;justify-content:flex-start;text-align:left;padding:8px;gap:14px}
+.dish:hover{border-color:var(--green)}
+.dish img{width:32%;aspect-ratio:1;object-fit:cover;border-radius:14px}
+.dish span{font-size:.86rem;color:var(--muted)}
+.dish b{display:block;font-size:1rem;color:var(--dark);margin:4px 0}
+.dish svg{flex:none;margin-left:auto;width:18px;color:var(--green)}

@@ -3,6 +3,9 @@ import {useEffect,useState,type ReactNode} from 'react'
 import {LayoutDashboard,NotebookText,HeartPulse,Files,Plus,ChevronDown,Check,TriangleAlert,ScanBarcode,Settings2,History as Time,RotateCcw,Menu,X,Database,Utensils,Network,Leaf,Sparkles,ShieldCheck} from 'lucide-react'
 import {type Data,type Reading,type Meal,type Scan,stamp,keys,unit,fmt,titles,showDay,readingsFor,totals,initials} from '@/lib/health'
 import {type Screen,type Save,Home,DateBar,Dialog,History,Bars,MealList} from './ui'
+import {Planner,ActivityForm} from './plan'
+import {Discover} from './discover'
+import {Plate} from './plate'
 import {ProfileView,ReportView,HealthDialogs} from './profile'
 import {MealDialog} from './meal'
 import {Scanner,Result} from './scanner'
@@ -10,13 +13,23 @@ import {project,type Payment} from '@/lib/graph'
 
 const nav=[['Overview',LayoutDashboard],['Food diary',NotebookText],['Health profile',HeartPulse],['Health records',Files]] as const
 type Pop={name:string,arg?:any}
-export default function Buddy(){
+export default function Buddy({showPlus=false}:{showPlus?:boolean}){
+ const [code,setCode]=useState('')
+ async function activate(){
+  setBusy(true);setErr('')
+  try{
+   const r=await fetch('/api/billing/activate',{method:'POST'})
+   const result=await r.json() as {code?:string}
+   if(!r.ok||!result.code)throw Error()
+   setCode(result.code)
+  }catch{setErr('Could not create a code. Refresh your Plus status and try again.')}finally{setBusy(false)}
+ }
  const [d,setData]=useState<Data|null>(null),[version,setVersion]=useState(0)
  const [storage,setStorage]=useState(''),[vision,setVision]=useState(false)
  const [billing,setBilling]=useState(false),[plus,setPlus]=useState(false)
  const [payments,setPayments]=useState<Payment[]>([])
  const [day,setDay]=useState(''),[tab,setTab]=useState('Overview'),[menu,setMenu]=useState(false)
- const [pop,setPop]=useState<Pop|null>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[toast,setToast]=useState('')
+ const [pop,setPop]=useState<Pop|null>(showPlus?{name:'plus'}:null),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[toast,setToast]=useState('')
  const [loadError,fail]=useState('')
  useEffect(()=>{
   let live=true;const today=stamp();setDay(today)
@@ -41,7 +54,7 @@ export default function Buddy(){
     const r=await fetch('/api/state?day='+stamp(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,data})})
     const x:any=await r.json()
     if(!r.ok){setErr(x.error);return false}
-    setData(x.data||data);setVersion(x.version);setStorage(x.backend);setPop(null);if(note)setToast(note)
+    setData(x.data||data);setVersion(x.version);setStorage(x.backend);setPop(showPlus&&!d?.consentedAt?{name:'plus'}:null);if(note)setToast(note)
     return true
    }catch{setErr('Could not confirm the save. Reload and check the record before retrying.');return false}finally{setBusy(false)}
  }
@@ -65,7 +78,8 @@ export default function Buddy(){
  }
  const greeting=new Date().getHours()<12?'Good morning':new Date().getHours()<17?'Good afternoon':'Good evening'
  let body:ReactNode=null,heading=''
- if(n==='nutrition'){heading='Daily nutrition';body=<div className="stack"><p>{showDay(day)} · {meals.length} entries</p><Bars d={d} day={day} details/>{total.missing.length>0&&<div className="hint">Partial totals exclude missing values. {meals.filter(m=>keys.some(k=>m.food.facts[k]==null)).map(m=>m.food.name).join(', ')}.</div>}<button className="soft" onClick={()=>open('profile')}>Edit nutrition goals</button></div>}
+ if(n==='activity'){heading=a?'Edit activity':'Log exercise';body=<ActivityForm d={d} day={day} save={save} entry={a}/>}
+ else if(n==='nutrition'){heading='Daily nutrition';body=<div className="stack"><p>{showDay(day)} · {meals.length} entries</p><Bars d={d} day={day} details/>{total.missing.length>0&&<div className="hint">Partial totals exclude missing values. {meals.filter(m=>keys.some(k=>m.food.facts[k]==null)).map(m=>m.food.name).join(', ')}.</div>}<button className="soft" onClick={()=>open('profile')}>Edit nutrition goals</button></div>}
  else if(n==='history'){heading='Scan history';body=<History d={d} open={open} all/>}
  else if(n==='add'){heading=a?.id?'Edit meal':'Log a meal';body=<MealDialog {...view} initial={a} save={save} vision={vision}/>}
  else if(n==='scan'){heading='Food scanner';body=<Scanner {...view} previous={a} save={save}/>}
@@ -76,8 +90,15 @@ export default function Buddy(){
   <div className="plusPrice"><span><Sparkles/> Plus plan</span><strong>₹30 <small>/ month</small></strong></div>
   <p>Personalize your food checks with your health profile, goals, food habits, and saved history.</p>
   <div className="plusFeatures"><span><Check/> Profile-based ingredient checks</span><span><Check/> Custom goals and meal history</span><span><Check/> Your own knowledge graph</span></div>
-  <div className="hint"><ShieldCheck/> {plus?'Your Plus subscription is active.':billing?'Razorpay handles checkout. Return here after payment and reload to see your Plus status.':'Razorpay checkout is being set up.'}</div>
+  <span><Check/> Plan up to seven servings per swap with a combined shopping list</span>
+  <div className="hint"><ShieldCheck/> {plus?'Your Plus subscription is active.':billing?'Razorpay will bill ₹30 monthly for 12 cycles. Return here after payment to check activation.':'Automatic subscription checkout is unavailable.'}</div>
   {billing&&!plus&&<button className="solid" onClick={checkout}>Continue to Razorpay</button>}
+  {!plus&&<button className="soft" onClick={()=>location.reload()}>Refresh payment status</button>}
+  {plus&&<><button className="solid" onClick={activate}>Create Sprout activation code</button>
+   {code&&<label>Paste into Sprout within 10 minutes. Keep this single-use code private.
+    <input readOnly value={code} onFocus={e=>e.target.select()}/>
+    <button className="soft" onClick={()=>navigator.clipboard.writeText(code).then(()=>setErr(''),()=>setErr('Select and copy the code manually.'))}>Copy code</button></label>}</>}
+  <button className="link" onClick={()=>open('payments')}>Payment history</button>
  </div>}
  else if(n){heading=({profile:'Edit health profile',measure:a?.id?'Edit measurement':'Add measurement',trend:a+' history',record:a?.id?'Edit health record':'Add health record'} as Record<string,string>)[n]||'Health profile'
  body=<HealthDialogs {...view} name={n} arg={a} save={save}/>}
@@ -98,7 +119,8 @@ export default function Buddy(){
  <div className="top"><h1>{tab==='Overview'?<>{greeting}, {d.profile.name.split(/\s+/)[0]}<span className="green">!</span></>:tab}</h1>
  <div className="tools">{(tab==='Overview'||tab==='Food diary')&&<DateBar day={day} setDay={setDay}/>}
  {tab==='Overview'?<button className="solid" onClick={()=>open('add')}><Plus/>Log meal</button>:tab==='Food diary'?<><button className="soft" onClick={()=>open('scan')}><ScanBarcode/>Scan</button><button className="solid" onClick={()=>open('add')}><Plus/>Log meal</button></>:tab==='Health profile'?<button className="solid" onClick={()=>open('measure')}><Plus/>Add measurement</button>:<button className="solid" onClick={()=>open('record')}><Plus/>Add health record</button>}</div></div>
- {tab==='Overview'?<Home {...view}/>:tab==='Food diary'?<div className="dash diary"><section className="card"><div className="row"><h2>Meals</h2><span className="muted">{fmt(total.facts.kcal)} kcal{total.missing.includes('kcal')?' · partial':''}</span></div><MealList meals={meals} open={open}/><button className="dashed" onClick={()=>open('add',{mode:'Recipe'})}><Plus/>Create recipe</button></section>
+ <div hidden={tab!=='Overview'}><Plate {...view} plus={plus}/></div>
+ {tab==='Overview'?<><Discover {...view}/><Planner key={day} {...view} save={save} busy={busy}/>{!pop&&err&&<p className="error" role="alert">{err}</p>}<Home {...view}/></>:tab==='Food diary'?<div className="dash diary"><section className="card"><div className="row"><h2>Meals</h2><span className="muted">{fmt(total.facts.kcal)} kcal{total.missing.includes('kcal')?' · partial':''}</span></div><MealList meals={meals} open={open}/><button className="dashed" onClick={()=>open('add',{mode:'Recipe'})}><Plus/>Create recipe</button></section>
  <section className="card stack"><div className="row"><h2>Daily goals</h2><button className="link" onClick={()=>open('profile')}>Edit goals</button></div><Bars d={d} day={day} details/>{total.missing.length>0&&<small>Missing values are excluded from partial totals.</small>}</section>
  <section className="card"><div className="row"><h2>Saved recipes</h2><button className="link" onClick={()=>open('add',{mode:'Recipe'})}>New recipe</button></div>
  {d.recipes.length?d.recipes.map(f=><button key={f.id} className="line" onClick={()=>open('add',{food:f})}><div><b>{f.name}</b><small>{f.parts?.length} ingredients · {f.yield} servings</small></div><Plus/></button>):<p className="empty">Create a recipe to reuse it here.</p>}</section><section className="card"><div className="row"><h2>Recent scans</h2><button className="link" onClick={()=>open('history')}>View history</button></div><History d={d} open={open}/></section></div>:tab==='Health profile'?<ProfileView {...view}/>:<ReportView {...view}/>}
@@ -117,4 +139,3 @@ function Graph({d,payments,storage}:{d:Data,payments:Payment[],storage:string}){
  <select value={filter} aria-label="Filter relationships" onChange={e=>set(e.target.value)}>{['All links',...new Set(graph.edges.map(e=>e.type))].map(x=><option key={x}>{x}</option>)}</select>
  <div className="connections">{graph.edges.filter(e=>filter==='All links'||e.type===filter).map((e,i)=><div key={i}><span>{label(e.from)}</span><code>{e.type}</code><span>{label(e.to)}</span></div>)}</div></div>
 }
-

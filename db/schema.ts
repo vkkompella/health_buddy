@@ -25,3 +25,9 @@ export const subscriptionCheckouts = sqliteTable("subscription_checkouts", {
   subscriptionId: text("subscription_id").unique(),
   url: text("url"),
 });
+
+export const activationCodes = sqliteTable("activation_codes", {
+  owner: text("owner").primaryKey(),
+  digest: text("digest").notNull().unique(),
+  expires: integer("expires").notNull(),
+});

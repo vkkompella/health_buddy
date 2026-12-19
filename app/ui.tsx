@@ -61,7 +61,7 @@ export function Spark({list,color='#168360',large=false,low=false}:{list:Reading
  <defs><linearGradient id={gid} x2="0" y2="1"><stop stopColor={color} stopOpacity=".19"/><stop offset="1" stopColor={color} stopOpacity="0"/></linearGradient></defs>
  <path d={line+' L'+(w-5)+' '+h+' H5 Z'} fill={'url(#'+gid+')'}/><path d={line} stroke={color} strokeWidth={large?3:2.2} fill="none" strokeLinecap="round"/>{xy.map(([x,y],i)=>large||i===vs.length-1?<circle key={i} cx={x} cy={y} r="3.3" fill={color}><title>{list[i].when.slice(0,10)+' · '+fmt(vs[i])}</title></circle>:null)}</svg>
 }
-export const measureUnit=(type:Reading['type'])=>type==='Weight'?'kg':type==='Height'?'cm':'mmHg'
+export const measureUnit=(type:Reading['type'])=>type==='Weight'?'kg':type==='Height'?'cm':type==='Blood glucose'?'mg/dL':'mmHg'
 export const readingText=(r?:Reading)=>r?fmt(r.value)+(r.low?'/'+fmt(r.low):''):'—'
 export function Vital({d,type,open}:{d:Data,type:Reading['type'],open:Open}){
  const list=readingsFor(d,type),r=list.at(-1),delta=r&&list.length>1?r.value-list[0].value:0

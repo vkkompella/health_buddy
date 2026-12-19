@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.94.0",
+    "playwright-core": "^1.66.1"
+  },
+  "scripts": {
+    "prebuild": "node -e \"require('node:fs').cpSync('../public/sprout','web/images',{recursive:true})\"",
+    "build": "esbuild src/main.js --bundle --minify --target=chrome90 --outfile=web/app.js",
+    "start": "node serve.cjs"
+  }
+}

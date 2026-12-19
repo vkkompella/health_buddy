@@ -8,9 +8,11 @@ export function billingEnabled(){
  return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_PLAN_ID && env.RAZORPAY_WEBHOOK_SECRET)
 }
 
-export function hasPlus(payments:Payment[], now=Date.now()){
- return payments.some(p=>p.amountPaise===MONTHLY_PRICE&&p.currency==='INR'&&p.periodStart&&p.periodEnd&&Date.parse(p.periodStart)<=now&&Date.parse(p.periodEnd)>now)
+export function plusUntil(payments:Payment[], now=Date.now()){
+ const active=payments.filter(p=>p.amountPaise===MONTHLY_PRICE&&p.currency==='INR'&&p.periodStart&&p.periodEnd&&Date.parse(p.periodStart)<=now&&Date.parse(p.periodEnd)>now)
+ return Math.max(0,...active.map(p=>Date.parse(p.periodEnd!)))
 }
+export function hasPlus(payments:Payment[],now=Date.now()){return plusUntil(payments,now)>now}
 
 export async function razorpay(path:string, body?:unknown){
  const response=await fetch('https://api.razorpay.com/v1/'+path,{

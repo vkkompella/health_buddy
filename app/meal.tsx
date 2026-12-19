@@ -36,7 +36,7 @@ export function MealDialog({d,day,initial,save,vision}:Screen&{initial?:Partial<
  const [qty,amount]=useState(String(initial?.qty||1)),[kind,meal]=useState<Kind>(initial?.kind||(['Breakfast','Lunch','Dinner','Snack'] as const)[new Date().getHours()<11?0:new Date().getHours()<15?1:new Date().getHours()<18?3:2])
  const [time,setTime]=useState(initial?.time||nowTime()),[title,name]=useState(''),[measure,size]=useState('serving'),[facts,change]=useState<Facts>({})
  const [portion,count]=useState('4'),[parts,items]=useState<Array<{food:Food,qty:number}>>([]),[remove,request]=useState(false),[pendingRecipe,pending]=useState(false)
- const [ingredients,setIngredients]=useState(''),[verified,verify]=useState(false)
+ const [ingredients,setIngredients]=useState(initial?.food?.ingredients||''),[verified,verify]=useState(false)
  const all=[...d.recipes,...foods],list=all.filter(f=>f.name.toLowerCase().includes(q.toLowerCase()))
  const adding=!!initial?.id
  const recipeMode=mode==='Recipe'
@@ -75,4 +75,3 @@ export function MealDialog({d,day,initial,save,vision}:Screen&{initial?:Partial<
  <div className="actions"><button disabled={!createValid} className="soft" onClick={()=>save({...d,recipes:[...d.recipes,create()]},'Recipe saved')}>Save recipe</button><button className="solid" disabled={!createValid} onClick={()=>{select(create());pending(true)}}>Review portion</button></div></>}
  </div>
 }
-

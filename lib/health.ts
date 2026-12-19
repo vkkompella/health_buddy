@@ -20,11 +20,12 @@ export const foodSchema=z.object({
  ingredients:z.string().max(6000).optional(),barcode:z.string().max(18).optional()
 })
 const meal=z.object({id,day:date,time:z.string().regex(/^\d{2}:\d{2}$/),kind:z.enum(kinds),food:foodSchema,qty:amount})
-const reading=z.object({id,when:z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),type:z.enum(['Weight','Blood pressure','Height']),value:amount,low:amount.optional()})
-const profile=z.object({name:title,age:z.number().int().min(18).max(130).optional(),goal:z.string().trim().max(120),habit:z.string().max(160),avoid:z.array(title).max(30),goals:values.partial(),conditions:z.array(title).max(30).default([])})
+const reading=z.object({id,when:z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),type:z.enum(['Weight','Blood pressure','Height','Blood glucose']),value:amount,low:amount.optional()})
+const workout=z.object({id,day:date,name:title,minutes:z.number().int().min(1).max(1440),kcal:num.max(30000)})
+const profile=z.object({start:date.optional(),target:date.optional(),weekly:z.number().int().min(1).max(10080).optional(),name:title,age:z.number().int().min(18).max(130).optional(),goal:z.string().trim().max(120),habit:z.string().max(160),avoid:z.array(title).max(30),goals:values.partial(),conditions:z.array(title).max(30).default([])})
 const scan=z.object({id,food:foodSchema,day:date,at:z.string().max(40),result:title,lines:z.array(z.string().max(400)).max(80),complete:z.boolean(),personalized:z.boolean().optional()})
 const record=z.object({id,date,title,notes:z.string().trim().max(2000),nutrient:z.enum(keys).optional(),limit:amount.optional()})
-export const schema=z.object({profile,readings:z.array(reading).max(1500),meals:z.array(meal).max(3000),recipes:z.array(foodSchema).max(250),checks:z.array(scan).max(500),records:z.array(record).max(200).default([]),consentedAt:z.string().datetime().optional()})
+export const schema=z.object({plans:z.array(z.object({day:date,kind:z.enum(kinds),name:title})).max(3000).optional(),workouts:z.array(workout).max(3000).optional(),profile,readings:z.array(reading).max(1500),meals:z.array(meal).max(3000),recipes:z.array(foodSchema).max(250),checks:z.array(scan).max(500),records:z.array(record).max(200).default([]),consentedAt:z.string().datetime().optional()})
 export type Data=z.infer<typeof schema>
 export type Food=z.infer<typeof foodSchema>
 export type Meal=z.infer<typeof meal>

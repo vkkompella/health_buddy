@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers'
 import {authenticWebhook,billingEnabled,charge} from '@/lib/billing'
-import {json,paymentHistory,savedProfile,syncBillingGraph,syncGraph} from '@/lib/server'
+import {backend,json,paymentHistory,savedProfile,syncBillingGraph,syncGraph} from '@/lib/server'
 
 export async function POST(request:Request){
  if(!billingEnabled())return json({error:'Billing is unavailable.'},503)
@@ -20,6 +20,7 @@ export async function POST(request:Request){
   const iso=(unix:number)=>new Date(unix*1000).toISOString()
   await db.prepare('INSERT OR IGNORE INTO verified_payments(payment_id,owner,amount_paise,currency,paid_at,subscription_id,period_start,period_end) VALUES(?,?,?,?,?,?,?,?)')
    .bind(p.id,account.owner,p.amount,p.currency,iso(p.created_at),s.id,iso(s.current_start),iso(s.current_end)).run()
+  if(backend()==='Account storage')return json({received:true})
   const profile=await savedProfile(account.owner)
   if(!profile?.data.consentedAt||await syncGraph(account.owner,profile.version,profile.data)!=='Neo4j'||!await syncBillingGraph(account.owner,await paymentHistory(account.owner))){
    return json({error:'Graph sync pending.'},503)

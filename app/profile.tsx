@@ -1,10 +1,12 @@
 'use client'
 import {useState} from 'react'
 import {FileText,Pencil,Trash2,Network,Plus,Check} from 'lucide-react'
-import {keys,fmt,unit,titles,stamp,showDay,nowTime,uid,labels,readingsFor,initials,type HealthRecord,type Key,type Reading} from '@/lib/health'
+import {shift,keys,fmt,unit,titles,stamp,showDay,nowTime,uid,labels,readingsFor,initials,type HealthRecord,type Key,type Reading} from '@/lib/health'
 import {Vital,measureUnit,readingText,Spark,type Screen,type Save} from './ui'
 
-const types=['Weight','Blood pressure','Height'] as const
+const types=['Weight','Blood pressure','Height','Blood glucose'] as const
+const examples={'Weight':70,'Height':170,'Blood pressure':115,'Blood glucose':90}
+const reference={kcal:2000,protein:50,carbs:275,fat:78,sodium:2300,added:50,sugar:undefined}
 export function ProfileView({d,open,day}:Screen){
  const p=d.profile
  return <div className="dash diary">
@@ -35,17 +37,22 @@ export function HealthDialogs({d,open,name,arg,save}:Screen&{name:string,arg:any
  const goals=Object.fromEntries(keys.flatMap(key=>f.get(key)?[[key,Number(f.get(key))]]:[]))
  const conditions=[...new Set(String(f.get('conditions')).split(',').map(x=>x.trim()).filter(Boolean))]
  if(conditions.length>30||conditions.some(x=>x.length>120)){setError('Use up to 30 health concerns with 120 characters each.');return}
- await save({...d,consentedAt:d.consentedAt||new Date().toISOString(),profile:{name:String(f.get('name')).trim(),age:f.get('age')?Number(f.get('age')):undefined,goal:String(f.get('goal')).trim(),habit:String(f.get('habit')).trim(),conditions,avoid,goals}},'Profile saved')
+ await save({...d,consentedAt:d.consentedAt||new Date().toISOString(),profile:{weekly:Number(f.get('weekly')),target:String(f.get('target')),start:d.profile.target===f.get('target')?d.profile.start||stamp():stamp(),name:String(f.get('name')).trim(),age:f.get('age')?Number(f.get('age')):undefined,goal:String(f.get('goal')).trim(),habit:String(f.get('habit')).trim(),conditions,avoid,goals}},'Profile saved')
  }}>
  <label>Display name<input name="name" maxLength={120} required defaultValue={d.profile.name} autoComplete="nickname"/></label>
  <div className="pair"><label>Age<input name="age" type="number" min={18} max={130} defaultValue={d.profile.age}/></label>
- <label>Fitness goal<input name="goal" maxLength={105} defaultValue={d.profile.goal}/></label></div>
- <label>Eating habits<input name="habit" maxLength={150} defaultValue={d.profile.habit}/></label>
+ <label>Fitness goal<input list="focus" name="goal" maxLength={105} defaultValue={d.profile.goal||'Build consistency'}/></label></div>
+ <datalist id="focus">{['Build consistency','Improve endurance','Build strength','Manage weight'].map(x=><option key={x}>{x}</option>)}</datalist>
+ <div className="pair"><label>Review date<input type="date" required name="target" min={d.profile.target&&d.profile.target<stamp()?d.profile.target:stamp()} defaultValue={d.profile.target||shift(stamp(),56)}/></label>
+ <label>Active minutes / week<input type="number" name="weekly" required min="1" max="10080" step="1" defaultValue={d.profile.weekly??150}/></label></div>
+ <small>Choose a review date to start a new timeline. Adjust the activity goal to your ability.</small>
+ <datalist id="diet">{['Balanced','Vegetarian','Vegan'].map(x=><option key={x}>{x}</option>)}</datalist>
+ <label>Eating habits<input list="diet" name="habit" maxLength={150} defaultValue={d.profile.habit||'Balanced'}/></label>
  <label>Health concerns <small>Optional, separated by commas</small><input name="conditions" maxLength={1000} defaultValue={d.profile.conditions.join(", ")}/></label>
  <h3>Allergies & foods to avoid</h3>
  <div className="chips">{[...new Set([...labels,...avoid])].map(x=><button type="button" key={x} aria-pressed={avoid.includes(x)} className={'chip '+(avoid.includes(x)?'active':'')} onClick={()=>setAvoid(a=>a.includes(x)?a.filter(v=>v!==x):[...a,x])}>{avoid.includes(x)&&<Check size={14}/>}{x}</button>)}</div>
  <div className="inline"><input placeholder="Other ingredient (exact wording)" aria-label="Other ingredient" value={extra} maxLength={60} onChange={e=>setExtra(e.target.value)}/><button type="button" className="soft" disabled={!extra.trim()} onClick={()=>{setAvoid([...new Set([...avoid,extra.trim()])]);setExtra('')}}>Add</button></div>
- <h3>Daily goals</h3><div className="grid3">{keys.map(k=><label key={k}>{titles[k]} ({unit(k)})<input type="number" min="0.1" step="any" max="100000" name={k} defaultValue={d.profile.goals[k]}/></label>)}</div>
+ <h3>Daily goals</h3><small>Editable label references for adults. Sodium and added sugar are limits. Leave any field blank to skip it. Use your own care plan for medical needs.</small><div className="grid3">{keys.map(k=><label key={k}>{titles[k]} ({unit(k)})<input type="number" min="0.1" step="any" max="100000" name={k} defaultValue={d.profile.goals[k]??(!d.consentedAt?reference[k]:undefined)}/></label>)}</div>
  {error&&<p className="error" role="alert">{error}</p>}
  {!d.consentedAt&&<label className="check"><input type="checkbox" required/>I agree to store the information I enter with my signed-in account in Health Buddy and its Neo4j database. Enter only your own information. Leave out documents and records covered by HIPAA.</label>}
  <button className="solid">Save profile</button></form>
@@ -62,7 +69,8 @@ export function HealthDialogs({d,open,name,arg,save}:Screen&{name:string,arg:any
  }}>
  <label>Measurement<select disabled={!!arg?.id} value={type} onChange={e=>setType(e.target.value as Reading['type'])}>{types.map(t=><option key={t}>{t}</option>)}</select></label>
  <label>Date and time<input name="when" required type="datetime-local" max={stamp()+'T'+nowTime()} defaultValue={arg?.when||stamp()+'T'+nowTime()}/></label>
- <div className="pair" key={type}><label>{type==='Blood pressure'?'Systolic':type} ({measureUnit(type)})<input name="value" type="number" step="0.1" min=".1" max="1000" defaultValue={arg?.value} required/></label>{type==='Blood pressure'&&<label>Diastolic (mmHg)<input name="low" type="number" min={1} max={500} defaultValue={arg?.low} required/></label>}</div>
+ {!arg?.id&&<div key={'verify'+type}><small>Example only. Enter your measured values before saving.</small><label className="check"><input type="checkbox" required/>I confirm this is my reading</label></div>}
+ <div className="pair" key={type}><label>{type==='Blood pressure'?'Systolic':type} ({measureUnit(type)})<input name="value" type="number" step="0.1" min=".1" max="1000" defaultValue={arg?.value??examples[type]} required/></label>{type==='Blood pressure'&&<label>Diastolic (mmHg)<input name="low" type="number" min={1} max={500} defaultValue={arg?.low??75} required/></label>}</div>
  {error&&<small className="dangerText">{error}</small>}<div className="actions">{arg?.id&&<button className="link dangerText" type="button" onClick={async()=>{if(!confirm){setConfirm(true);return}if(await save({...d,readings:d.readings.filter(r=>r.id!==arg.id)},'Reading deleted'))open('trend',type)}}><Trash2/>{confirm?'Confirm deletion':'Delete'}</button>}<button className="solid">Save reading</button></div></form>
  if(name!=='record')return null
  const record=arg as HealthRecord|undefined

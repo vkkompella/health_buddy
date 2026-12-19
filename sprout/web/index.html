@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprout · Discover</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><section id="setup"></section><div id="app" hidden><header><div class="wrap">
+<button class="brand" data-action="discover"><svg viewBox="0 0 42 42" fill="currentColor"><path d="M20 39C21 30 13 28 9 24Q2 19 3 9Q23 9 21 26C24 21 19 5 39 3Q41 21 27 24Q23 27 24 39Z"/></svg>Sprout</button>
+<nav id="desktop"></nav>
+<div class="actions"><button class="primary" data-action="scan"><i data-icon="ScanLine"></i>Scan food</button>
+<button class="round" data-action="account" aria-label="My profile" aria-expanded="false" aria-controls="account-menu"><i data-icon="UserRound"></i></button>
+<div id="account-menu" hidden>
+<button data-action="profile"><i data-icon="Settings"></i>Settings</button>
+<button data-action="logout"><i data-icon="LogOut"></i>Log out</button>
+</div></div></div></header>
+<main class="wrap">
+<section id="health" hidden></section><div id="settings" hidden></div>
+<div id="picks">
+<section id="swaps">
+<div class="meal-cover">
+<div class="eyebrow"><i data-icon="Dumbbell"></i> Protein swaps</div>
+<h1>Same meals.<br><em>More protein.</em></h1>
+<p>Find simple additions to your everyday Indian meals, within your budget.</p>
+</div>
+<form id="meal-form">
+<div class="meal-search">
+<label>What’s on your plate?<input type="text" maxlength="80" name="meal" placeholder="Search meals, e.g. Dal chawal" autocomplete="off" aria-controls="meal-options" aria-describedby="meal-prompt"></label>
+<div class="meal-results" hidden>
+<div id="meal-prompt" role="status"></div>
+<div id="meal-options"></div>
+</div>
+</div>
+<label>Eating style<select name="diet"></select></label>
+<label>Extra budget<select name="budget"><option value="15">Up to ₹15</option><option value="30" selected>Up to ₹30</option><option value="60">Up to ₹60</option></select></label>
+<button class="primary">Find swaps <i data-icon="ArrowRight"></i></button>
+<div class="examples">Try <button type="button" data-meal="Dal chawal">Dal chawal</button><button type="button" data-meal="Roti sabzi">Roti sabzi</button><button type="button" data-meal="Poha">Poha</button>
+<button type="button" data-action="preferences"><i data-icon="SlidersHorizontal"></i>Preferences</button></div>
+</form>
+<section id="ideas" hidden tabindex="-1"></section>
+</section>
+<section id="dashboard"></section><section id="library" hidden></section>
+
+<section class="heading"><h2>For you</h2><button data-action="shuffle" class="outline"><i data-icon="Shuffle"></i>Surprise me</button></section>
+<select id="sort" aria-label="Sort picks" hidden><option value="">Recommended</option><option value="protein">Highest protein</option><option value="fibre">Highest fibre</option></select>
+<div id="filters"></div>
+<div id="grid"></div>
+<footer>Nutrition values are estimates per serving. Always confirm ingredients and cross-contact risks with the food provider.</footer>
+</div></main><nav id="mobile"></nav>
+</div><dialog><div class="panel">
+<button autofocus aria-label="Close" class="close round" data-action="close"><i data-icon="X"></i></button>
+<div id="body"></div>
+</div></dialog>
+<div role="status" id="toast"></div></body></html>
