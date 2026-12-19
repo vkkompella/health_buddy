@@ -1,6 +1,8 @@
 # Health Buddy
 
-A working personalized food and health assistant prototype for a hackathon. [Open Health Buddy](https://health-buddy-track-8f3.vk-kompella.chatgpt.site/).
+A working personalized food and health assistant prototype for a hackathon. [Try Health Buddy without signing in](https://health-buddy-guest-vkk.relaxedcoil32.chatgpt.site/) · [Open Health Buddy with an account](https://health-buddy-track-8f3.vk-kompella.chatgpt.site/).
+
+Guest profiles and logs stay in the current browser tab. Use **Clear guest data** in the profile menu before leaving a shared device. Cloud sync and Plus features require the account version.
 
 ## Sprout on web and Android
 
