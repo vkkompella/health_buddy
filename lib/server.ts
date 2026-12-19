@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers'
 import {getChatGPTUser} from '@/app/chatgpt-auth'
-import {project,cypher} from './graph'
+import {project,cypher,billingCypher,type Payment} from './graph'
 import {schema,seed,type Data} from './health'
 
 export async function owner(){
@@ -56,11 +56,27 @@ export async function syncGraph(who:string,version:number,data:Data){
  }catch(e){console.error('Aura unavailable',phase,e instanceof Error?e.name:'error')}
  return 'Demo storage · sync pending'
 }
+export async function paymentHistory(who:string):Promise<Payment[]>{
+ const rows=await env.DB!.prepare('SELECT payment_id,amount_paise,currency,paid_at,subscription_id,period_start,period_end FROM verified_payments WHERE owner=? ORDER BY paid_at DESC LIMIT 100').bind(who).all<{
+  payment_id:string,amount_paise:number,currency:string,paid_at:string,subscription_id:string|null,period_start:string|null,period_end:string|null
+ }>()
+ return rows.results.map(x=>({id:x.payment_id,amountPaise:x.amount_paise,currency:x.currency,paidAt:x.paid_at,subscriptionId:x.subscription_id,periodStart:x.period_start,periodEnd:x.period_end}))
+}
+async function syncBillingGraph(who:string,payments:Payment[]){
+ if(!payments.length)return true
+ try{
+  const rows=payments.map(x=>({key:'Payment:'+x.id,props:{name:'Razorpay payment',paymentId:x.id,amountPaise:x.amountPaise,currency:x.currency,paidAt:x.paidAt,subscriptionId:x.subscriptionId,periodStart:x.periodStart,periodEnd:x.periodEnd,status:'captured'}}))
+  const linked=await query(billingCypher,{owner:who,payments:rows})
+  return Number(linked[0]?.[0])===payments.length
+ }catch(e){console.error('Billing graph unavailable',e instanceof Error?e.name:'error');return false}
+}
 export async function readState(who:string,day:string){
  const read=()=>env.DB!.prepare('SELECT version,body FROM demo_profiles WHERE owner=?').bind(who).first<{version:number,body:string}>()
  let row=await read()
  if(!row){await persist(who,0,seed(day));row=await read()}
  if(!row)throw Error('Demo unavailable')
  const data=schema.parse(JSON.parse(row.body))
- return {version:row.version,data,backend:await syncGraph(who,row.version,data)}
+ const payments=await paymentHistory(who)
+ const backend=await syncGraph(who,row.version,data)
+ return {version:row.version,data,payments,backend:backend==='Neo4j'&&!(await syncBillingGraph(who,payments))?'Demo storage · sync pending':backend}
 }

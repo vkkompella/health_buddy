@@ -16,6 +16,8 @@ This is a prototype with fictional health data. Food checks are informational an
 
 The Upgrade screen links to the owner's [Razorpay payment page](https://razorpay.me/@vamsikiran) and displays the intended ₹30/month price. That generic page requires the buyer to enter ₹30 manually. It is not a recurring subscription checkout and does not confirm payment to this application. The app therefore does not grant Plus entitlement after payment. A working paid tier requires a Razorpay subscription plan, server-side API credentials, signed webhook verification, and account-linked entitlement storage. Do not describe the current link as automatic subscription activation.
 
+The database includes a separate verified payment table, and the graph projection preserves payment nodes and their `MADE_PAYMENT` links during profile updates. The app displays payment history only from that trusted table. No payment is inserted based on a browser claim or redirect. Until Razorpay verification is configured, the history is empty. Accounts continue to use ChatGPT sign-in; mobile OTP and password login are not part of this release.
+
 ## Stack
 
 TypeScript, React, Vinext, Cloudflare Workers, D1, Neo4j Aura, Open Food Facts, ZXing, Tesseract.js, and MediaPipe.
@@ -55,6 +57,7 @@ Never put these values in client code, `.env` files committed to Git, issues, or
 - `app/` contains the UI and API routes.
 - `lib/` contains the assessment rules, profile model, Neo4j projection, and server persistence.
 - `drizzle/` contains the D1 schema migration.
+- `drizzle/0001_tense_sphinx.sql` adds verified payment history.
 - `public/` contains local OCR and food recognition assets and photo credits.
 
 The Site is currently owner-private. Its source is here for development and review; publishing a public customer-facing product requires separate privacy, authentication, and billing work.

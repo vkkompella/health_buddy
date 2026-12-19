@@ -6,3 +6,15 @@ export const demos = sqliteTable("demo_profiles", {
   version: integer("version").notNull(),
   body: text("body").notNull(),
 });
+
+// Only server-verified Razorpay payments may be inserted here.
+export const verifiedPayments = sqliteTable("verified_payments", {
+  paymentId: text("payment_id").primaryKey(),
+  owner: text("owner").notNull(),
+  amountPaise: integer("amount_paise").notNull(),
+  currency: text("currency").notNull(),
+  paidAt: text("paid_at").notNull(),
+  subscriptionId: text("subscription_id"),
+  periodStart: text("period_start"),
+  periodEnd: text("period_end"),
+});

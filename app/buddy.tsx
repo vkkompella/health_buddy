@@ -6,13 +6,14 @@ import {type Screen,type Save,Home,DateBar,Dialog,History,Bars,MealList} from '.
 import {ProfileView,ReportView,HealthDialogs} from './profile'
 import {MealDialog} from './meal'
 import {Scanner,Result} from './scanner'
-import {project} from '@/lib/graph'
+import {project,type Payment} from '@/lib/graph'
 
 const nav=[['Overview',LayoutDashboard],['Food diary',NotebookText],['Health profile',HeartPulse],['Reports',Files]] as const
 type Pop={name:string,arg?:any}
 export default function Buddy(){
  const [d,setData]=useState<Data|null>(null),[version,setVersion]=useState(0)
  const [storage,setStorage]=useState(''),[vision,setVision]=useState(false)
+ const [payments,setPayments]=useState<Payment[]>([])
  const [day,setDay]=useState(''),[tab,setTab]=useState('Overview'),[menu,setMenu]=useState(false)
  const [pop,setPop]=useState<Pop|null>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[toast,setToast]=useState('')
  const [loadError,fail]=useState('')
@@ -20,7 +21,7 @@ export default function Buddy(){
   let live=true;const today=stamp();setDay(today)
   fetch('/api/state?day='+today).then(async r=>{const res:any=await r.json();if(!r.ok)throw Error(res.error);return res}).then(x=>{
     if(!live)return
-    setData(x.data);setVersion(x.version);setStorage(x.backend);setVision(x.vision)
+    setData(x.data);setVersion(x.version);setStorage(x.backend);setVision(x.vision);setPayments(x.payments||[])
   }).catch(()=>fail('Could not load the private demo. Check your connection and sign-in.'))
   return()=>{live=false}
  },[])
@@ -54,7 +55,8 @@ export default function Buddy(){
  else if(n==='add'){heading=a?.id?'Edit meal':'Log a meal';body=<MealDialog {...view} initial={a} save={save} vision={vision}/>}
  else if(n==='scan'){heading='Food scanner';body=<Scanner {...view} previous={a} save={save}/>}
  else if(n==='result'){heading='Product check';body=<Result {...view} scan={a}/>}
- else if(n==='graph'){heading='My knowledge graph';body=<Graph d={d} storage={storage}/>}
+ else if(n==='graph'){heading='My knowledge graph';body=<Graph d={d} payments={payments} storage={storage}/>}
+ else if(n==='payments'){heading='Payment history';body=<div className="stack"><div className="hint">Only captured payments verified by Health Buddy appear here and in your knowledge graph. A payment through the general Razorpay page cannot be linked to your account automatically.</div>{payments.length?payments.map(p=><div className="box" key={p.id}><b>₹{(p.amountPaise/100).toFixed(2)} · {p.currency}</b><small> {p.paidAt} · {p.id}</small></div>):<p>No verified payments linked to this account yet.</p>}<button className="soft" onClick={()=>open('plus')}>View Plus plan</button></div>}
  else if(n==='plus'){heading='Health Buddy Plus';body=<div className="stack plusOffer">
   <div className="plusPrice"><span><Sparkles/> Plus plan</span><strong>₹30 <small>/ month</small></strong></div>
   <p>Personalize your food checks with your health profile, goals, food habits, and saved history.</p>
@@ -73,6 +75,7 @@ export default function Buddy(){
  <button onClick={()=>open('profile')}><Settings2/>Edit demo profile</button>
  <button onClick={()=>open('history')}><Time/>Scan history</button>
  <button onClick={()=>open('graph')}><Network/>My knowledge graph</button>
+ <button onClick={()=>open('payments')}><Database/>Payment history</button>
  <button onClick={()=>open('plus')}><Sparkles/> Upgrade to Plus · ₹30</button>
  <button onClick={()=>open('reset')}><RotateCcw/>Reset demo data</button>
  <small>{storage} · {vision?'Cloud help available':'On-device only'}</small></div></>}</div>
@@ -91,12 +94,12 @@ export default function Buddy(){
  {toast&&!pop&&<div className="toast" role="status"><Check/>{toast}</div>}
  </>
 }
-function Graph({d,storage}:{d:Data,storage:string}){
- const graph=project(d),[filter,set]=useState('All links')
+function Graph({d,payments,storage}:{d:Data,payments:Payment[],storage:string}){
+ const graph=project(d,payments),[filter,set]=useState('All links')
  const label=(id:string)=>{if(id==='me')return d.profile.name
  const x=graph.nodes.find(n=>n.key===id)?.props
  return String(x?.name??(x?.type+' · '+x?.value+(x?.low?'/'+x.low:'')+' '+x?.unit))}
- return <div className="stack"><div className="hint">{storage==='Neo4j'?'Saved in Neo4j Aura.':'Preview of your graph in private demo storage. Neo4j is not connected.'} {graph.nodes.length+1} nodes · {graph.edges.length} relationships.</div>
+ return <div className="stack"><div className="hint">{storage==='Neo4j'?'Saved in Neo4j Aura.':'Preview of your graph in demo storage; graph sync may be pending.'} {graph.nodes.length+1} nodes · {graph.edges.length} relationships · {payments.length} verified payments.</div>
  <select value={filter} aria-label="Filter relationships" onChange={e=>set(e.target.value)}>{['All links',...new Set(graph.edges.map(e=>e.type))].map(x=><option key={x}>{x}</option>)}</select>
  <div className="connections">{graph.edges.filter(e=>filter==='All links'||e.type===filter).map((e,i)=><div key={i}><span>{label(e.from)}</span><code>{e.type}</code><span>{label(e.to)}</span></div>)}</div></div>
 }
